@@ -1,4 +1,4 @@
-package main
+package manifest
 
 import (
 	"reflect"
@@ -36,7 +36,7 @@ func TestJSONParser(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := jsonParser{kind: kindSecret}.Parse([]byte(tt.input))
+			got, err := jsonParser{kind: KindSecret}.Parse([]byte(tt.input))
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("Parse() error = %v, wantErr %v", err, tt.wantErr)
 			}
@@ -76,7 +76,7 @@ func TestYAMLParser(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := yamlParser{kind: kindSecret}.Parse([]byte(tt.input))
+			got, err := yamlParser{kind: KindSecret}.Parse([]byte(tt.input))
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("Parse() error = %v, wantErr %v", err, tt.wantErr)
 			}
@@ -147,31 +147,31 @@ func TestParserFor(t *testing.T) {
 		want    Parser
 		wantErr bool
 	}{
-		{format: "json", kind: kindSecret, want: jsonParser{kind: kindSecret}},
-		{format: "JSON", kind: kindSecret, want: jsonParser{kind: kindSecret}},
-		{format: "yaml", kind: kindSecret, want: yamlParser{kind: kindSecret}},
-		{format: "yml", kind: kindSecret, want: yamlParser{kind: kindSecret}},
-		{format: "kv", kind: kindSecret, want: kvParser{}},
-		{format: "toml", kind: kindSecret, wantErr: true},
-		{format: "", kind: kindSecret, wantErr: true},
-		{format: "kv", kind: kindConfigMap, wantErr: true},
-		{format: "sealed-secret", kind: kindConfigMap, wantErr: true},
-		{format: "sops", kind: kindSecret, want: sopsParser{kind: kindSecret}},
-		{format: "SOPS", kind: kindSecret, want: sopsParser{kind: kindSecret}},
-		{format: "sops", kind: kindConfigMap, want: sopsParser{kind: kindConfigMap}},
+		{format: "json", kind: KindSecret, want: jsonParser{kind: KindSecret}},
+		{format: "JSON", kind: KindSecret, want: jsonParser{kind: KindSecret}},
+		{format: "yaml", kind: KindSecret, want: yamlParser{kind: KindSecret}},
+		{format: "yml", kind: KindSecret, want: yamlParser{kind: KindSecret}},
+		{format: "kv", kind: KindSecret, want: kvParser{}},
+		{format: "toml", kind: KindSecret, wantErr: true},
+		{format: "", kind: KindSecret, wantErr: true},
+		{format: "kv", kind: KindConfigMap, wantErr: true},
+		{format: "sealed-secret", kind: KindConfigMap, wantErr: true},
+		{format: "sops", kind: KindSecret, want: sopsParser{kind: KindSecret}},
+		{format: "SOPS", kind: KindSecret, want: sopsParser{kind: KindSecret}},
+		{format: "sops", kind: KindConfigMap, want: sopsParser{kind: KindConfigMap}},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.format+"/"+tt.kind, func(t *testing.T) {
-			got, err := parserFor(tt.format, tt.kind)
+			got, err := ParserFor(tt.format, tt.kind)
 			if (err != nil) != tt.wantErr {
-				t.Fatalf("parserFor() error = %v, wantErr %v", err, tt.wantErr)
+				t.Fatalf("ParserFor() error = %v, wantErr %v", err, tt.wantErr)
 			}
 			if tt.wantErr {
 				return
 			}
 			if !reflect.DeepEqual(got, tt.want) {
-				t.Errorf("parserFor() = %v, want %v", got, tt.want)
+				t.Errorf("ParserFor() = %v, want %v", got, tt.want)
 			}
 		})
 	}
@@ -186,10 +186,10 @@ func TestSplitKindName(t *testing.T) {
 		wantErr  bool
 	}{
 		{raw: "my-secret", wantOK: false, wantName: "my-secret"},
-		{raw: "secret/my-secret", wantOK: true, wantKind: kindSecret, wantName: "my-secret"},
-		{raw: "configmap/my-cm", wantOK: true, wantKind: kindConfigMap, wantName: "my-cm"},
-		{raw: "cm/my-cm", wantOK: true, wantKind: kindConfigMap, wantName: "my-cm"},
-		{raw: "cm/my-cm/extra", wantOK: true, wantKind: kindConfigMap, wantName: "my-cm/extra"},
+		{raw: "secret/my-secret", wantOK: true, wantKind: KindSecret, wantName: "my-secret"},
+		{raw: "configmap/my-cm", wantOK: true, wantKind: KindConfigMap, wantName: "my-cm"},
+		{raw: "cm/my-cm", wantOK: true, wantKind: KindConfigMap, wantName: "my-cm"},
+		{raw: "cm/my-cm/extra", wantOK: true, wantKind: KindConfigMap, wantName: "my-cm/extra"},
 		{raw: "pod/my-pod", wantErr: true},
 		{raw: "cm/", wantErr: true},
 	}
@@ -216,7 +216,7 @@ func TestNormalizeForKindConfigMap(t *testing.T) {
 		BinaryData: map[string]string{"logo.png": "aGVsbG8="},
 	}
 
-	got, err := normalizeForKind(kindConfigMap, m)
+	got, err := normalizeForKind(KindConfigMap, m)
 	if err != nil {
 		t.Fatalf("normalizeForKind() error = %v", err)
 	}
@@ -236,7 +236,7 @@ func TestNormalizeForKindConfigMap(t *testing.T) {
 func TestNormalizeForKindSecretUnchanged(t *testing.T) {
 	m := k8sManifest{Data: map[string]string{"password": "cGFzczEyMw=="}}
 
-	got, err := normalizeForKind(kindSecret, m)
+	got, err := normalizeForKind(KindSecret, m)
 	if err != nil {
 		t.Fatalf("normalizeForKind() error = %v", err)
 	}
@@ -268,7 +268,7 @@ func TestNormalizeForKindSecretStringData(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := normalizeForKind(kindSecret, tt.m)
+			got, err := normalizeForKind(KindSecret, tt.m)
 			if err != nil {
 				t.Fatalf("normalizeForKind() error = %v", err)
 			}
@@ -285,7 +285,7 @@ func TestNormalizeForKindCollision(t *testing.T) {
 		BinaryData: map[string]string{"dup": "cGxhaW4="},
 	}
 
-	if _, err := normalizeForKind(kindConfigMap, m); err == nil {
+	if _, err := normalizeForKind(KindConfigMap, m); err == nil {
 		t.Fatal("normalizeForKind() succeeded despite key present in both data and binaryData, want error")
 	}
 }
@@ -296,11 +296,11 @@ func TestAnyParserConfigMapSkipsKV(t *testing.T) {
 	// kind=secret (which would fall through to kv and succeed).
 	input := []byte("username: dXNlcg==,password: cGFzczEyMw==")
 
-	if _, err := (anyParser{kind: kindSecret}).Parse(input); err != nil {
+	if _, err := (anyParser{kind: KindSecret}).Parse(input); err != nil {
 		t.Fatalf("anyParser{kind: secret}.Parse() error = %v, want success via kv fallback", err)
 	}
 
-	if _, err := (anyParser{kind: kindConfigMap}).Parse(input); err == nil {
+	if _, err := (anyParser{kind: KindConfigMap}).Parse(input); err == nil {
 		t.Fatal("anyParser{kind: configmap}.Parse() succeeded on kv-shaped input, want error (kv should be skipped)")
 	}
 }

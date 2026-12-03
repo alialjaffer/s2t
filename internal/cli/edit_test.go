@@ -1,15 +1,17 @@
-package main
+package cli
 
 import (
 	"reflect"
 	"testing"
+
+	"github.com/alialjaffer/s2t/internal/manifest"
 )
 
 func TestChangePatchSecret(t *testing.T) {
-	old := DecodedData{"keep": "same", "password": "old", "gone": "x"}
-	edited := DecodedData{"keep": "same", "password": "new", "added": "y"}
+	old := manifest.DecodedData{"keep": "same", "password": "old", "gone": "x"}
+	edited := manifest.DecodedData{"keep": "same", "password": "new", "added": "y"}
 
-	patch, changed := changePatch(kindSecret, old, edited)
+	patch, changed := changePatch(manifest.KindSecret, old, edited)
 	if !changed {
 		t.Fatal("changePatch() changed = false, want true")
 	}
@@ -24,15 +26,15 @@ func TestChangePatchSecret(t *testing.T) {
 }
 
 func TestChangePatchSecretNoChanges(t *testing.T) {
-	data := DecodedData{"same": "value"}
-	patch, changed := changePatch(kindSecret, data, data)
+	data := manifest.DecodedData{"same": "value"}
+	patch, changed := changePatch(manifest.KindSecret, data, data)
 	if changed {
 		t.Fatalf("changePatch() changed = true, want false (patch=%v)", patch)
 	}
 }
 
 func TestChangePatchSecretPureAdd(t *testing.T) {
-	patch, changed := changePatch(kindSecret, DecodedData{}, DecodedData{"new": "v"})
+	patch, changed := changePatch(manifest.KindSecret, manifest.DecodedData{}, manifest.DecodedData{"new": "v"})
 	if !changed {
 		t.Fatal("changePatch() changed = false, want true")
 	}
@@ -46,10 +48,10 @@ func TestChangePatchSecretPureAdd(t *testing.T) {
 }
 
 func TestChangePatchConfigMap(t *testing.T) {
-	old := DecodedData{"feature": "off", "gone": "x"}
-	edited := DecodedData{"feature": "on"}
+	old := manifest.DecodedData{"feature": "off", "gone": "x"}
+	edited := manifest.DecodedData{"feature": "on"}
 
-	patch, changed := changePatch(kindConfigMap, old, edited)
+	patch, changed := changePatch(manifest.KindConfigMap, old, edited)
 	if !changed {
 		t.Fatal("changePatch() changed = false, want true")
 	}
@@ -66,13 +68,13 @@ func TestChangePatchConfigMap(t *testing.T) {
 }
 
 func TestRenderEditableEnvRejectsNewline(t *testing.T) {
-	if _, err := renderEditable("env", DecodedData{"multi": "a\nb"}); err == nil {
+	if _, err := renderEditable("env", manifest.DecodedData{"multi": "a\nb"}); err == nil {
 		t.Fatal("renderEditable(env) accepted a newline value, want error")
 	}
 }
 
 func TestRenderEditableEnvRoundTrip(t *testing.T) {
-	original := DecodedData{"a": "1", "b": "two words", "c": "has=equals"}
+	original := manifest.DecodedData{"a": "1", "b": "two words", "c": "has=equals"}
 	rendered, err := renderEditable("env", original)
 	if err != nil {
 		t.Fatalf("renderEditable(env) error = %v", err)
@@ -87,7 +89,7 @@ func TestRenderEditableEnvRoundTrip(t *testing.T) {
 }
 
 func TestRenderEditableJSONRoundTrip(t *testing.T) {
-	original := DecodedData{"a": "1", "b": "line1\nline2"}
+	original := manifest.DecodedData{"a": "1", "b": "line1\nline2"}
 	rendered, err := renderEditable("json", original)
 	if err != nil {
 		t.Fatalf("renderEditable(json) error = %v", err)

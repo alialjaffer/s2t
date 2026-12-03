@@ -1,4 +1,4 @@
-package main
+package manifest
 
 import (
 	"bytes"
@@ -64,7 +64,7 @@ func TestSopsParser(t *testing.T) {
 	}{
 		{
 			name:          "secret with stringData",
-			kind:          kindSecret,
+			kind:          KindSecret,
 			input:         "stringData:\n    password: ENC[AES256_GCM,data:x,type:str]\n",
 			decrypted:     `{"stringData":{"password":"hunter2"}}`,
 			wantInputType: "yaml",
@@ -72,7 +72,7 @@ func TestSopsParser(t *testing.T) {
 		},
 		{
 			name:          "secret with base64 data",
-			kind:          kindSecret,
+			kind:          KindSecret,
 			input:         "data:\n    password: ENC[AES256_GCM,data:x,type:str]\n",
 			decrypted:     `{"data":{"password":"aHVudGVyMg=="}}`,
 			wantInputType: "yaml",
@@ -80,7 +80,7 @@ func TestSopsParser(t *testing.T) {
 		},
 		{
 			name:          "configmap",
-			kind:          kindConfigMap,
+			kind:          KindConfigMap,
 			input:         "data:\n    LOG_LEVEL: ENC[AES256_GCM,data:x,type:str]\n",
 			decrypted:     `{"data":{"LOG_LEVEL":"info"}}`,
 			wantInputType: "yaml",
@@ -88,7 +88,7 @@ func TestSopsParser(t *testing.T) {
 		},
 		{
 			name:          "json input is detected by its leading brace",
-			kind:          kindSecret,
+			kind:          KindSecret,
 			input:         "  \n{\"data\":{\"password\":\"ENC[AES256_GCM,data:x,type:str]\"}}",
 			decrypted:     `{"data":{"password":"aHVudGVyMg=="}}`,
 			wantInputType: "json",
@@ -131,7 +131,7 @@ func TestSopsParser(t *testing.T) {
 func TestSopsParserReportsStderr(t *testing.T) {
 	installFakeSops(t, "printf 'sops metadata not found\\n' >&2\nexit 1\n")
 
-	_, err := (sopsParser{kind: kindSecret}).Parse([]byte("data: {}\n"))
+	_, err := (sopsParser{kind: KindSecret}).Parse([]byte("data: {}\n"))
 	if err == nil {
 		t.Fatal("Parse() succeeded despite sops exiting non-zero, want error")
 	}
@@ -143,7 +143,7 @@ func TestSopsParserReportsStderr(t *testing.T) {
 func TestSopsParserMissingBinary(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 
-	_, err := (sopsParser{kind: kindSecret}).Parse([]byte("data: {}\n"))
+	_, err := (sopsParser{kind: KindSecret}).Parse([]byte("data: {}\n"))
 	if err == nil {
 		t.Fatal("Parse() succeeded with no sops binary on PATH, want error")
 	}
@@ -155,7 +155,7 @@ func TestSopsParserMissingBinary(t *testing.T) {
 func TestSopsParserMalformedOutput(t *testing.T) {
 	fakeSopsReturning(t, "this is not json")
 
-	if _, err := (sopsParser{kind: kindSecret}).Parse([]byte("data: {}\n")); err == nil {
+	if _, err := (sopsParser{kind: KindSecret}).Parse([]byte("data: {}\n")); err == nil {
 		t.Fatal("Parse() succeeded on non-JSON sops output, want error")
 	}
 }
@@ -200,7 +200,7 @@ func TestSopsParserRealSops(t *testing.T) {
 		t.Fatal("sops encrypt left the plaintext in its output")
 	}
 
-	data, err := (sopsParser{kind: kindSecret}).Parse(encrypted)
+	data, err := (sopsParser{kind: KindSecret}).Parse(encrypted)
 	if err != nil {
 		t.Fatalf("Parse() error = %v", err)
 	}

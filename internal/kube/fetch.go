@@ -1,25 +1,25 @@
-package main
+package kube
 
 import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/alialjaffer/s2t/internal/paths"
 )
 
 // completionTimeout bounds how long a shell-completion kubectl call may run.
 // Tab completion must never hang waiting on a slow or unreachable cluster.
 const completionTimeout = 2 * time.Second
 
-// fetchResourceJSON shells out to kubectl to fetch a live Secret or
+// FetchResourceJSON shells out to kubectl to fetch a live Secret or
 // ConfigMap as JSON. kubectl's JSON output has the same data/binaryData
 // shape as a raw manifest file, so jsonParser handles both without any
 // extra code.
-func fetchResourceJSON(kind, namespace, name, kubeconfig string) ([]byte, error) {
+func FetchResourceJSON(kind, namespace, name, kubeconfig string) ([]byte, error) {
 	kcArgs, err := kubeconfigArgs(kubeconfig)
 	if err != nil {
 		return nil, fmt.Errorf("resolving --kubeconfig: %w", err)
@@ -38,12 +38,12 @@ func fetchResourceJSON(kind, namespace, name, kubeconfig string) ([]byte, error)
 	return out, nil
 }
 
-// patchResource applies a merge patch to a live Secret or ConfigMap via
+// PatchResource applies a merge patch to a live Secret or ConfigMap via
 // kubectl. The payload is passed as a single -p argument (never shell
 // interpreted), so values containing quotes or spaces are safe. dryRun adds
 // kubectl's server-side dry run, which validates the patch (RBAC, schema,
 // admission) without persisting it.
-func patchResource(kind, namespace, name, kubeconfig, payload string, dryRun bool) ([]byte, error) {
+func PatchResource(kind, namespace, name, kubeconfig, payload string, dryRun bool) ([]byte, error) {
 	kcArgs, err := kubeconfigArgs(kubeconfig)
 	if err != nil {
 		return nil, fmt.Errorf("resolving --kubeconfig: %w", err)
@@ -84,10 +84,10 @@ func currentNamespace(ctx context.Context, kubeconfig string) (string, error) {
 	return ns, nil
 }
 
-// resolveNamespace is the runtime entry point for currentNamespace: no
+// ResolveNamespace is the runtime entry point for currentNamespace: no
 // artificial timeout (an actual fetch should behave like a normal kubectl
 // invocation), and failures are surfaced as a real error.
-func resolveNamespace(kubeconfig string) (string, error) {
+func ResolveNamespace(kubeconfig string) (string, error) {
 	ns, err := currentNamespace(context.Background(), kubeconfig)
 	if err != nil {
 		return "", fmt.Errorf("determining current namespace: %w", err)
@@ -95,24 +95,24 @@ func resolveNamespace(kubeconfig string) (string, error) {
 	return ns, nil
 }
 
-// defaultNamespace returns ns unchanged when set, otherwise resolves the
+// DefaultNamespace returns ns unchanged when set, otherwise resolves the
 // kubeconfig's current-context namespace, mirroring what kubectl does when
 // -n/--namespace is omitted.
-func defaultNamespace(ns, kubeconfig string) (string, error) {
+func DefaultNamespace(ns, kubeconfig string) (string, error) {
 	if ns != "" {
 		return ns, nil
 	}
-	ns, err := resolveNamespace(kubeconfig)
+	ns, err := ResolveNamespace(kubeconfig)
 	if err != nil {
 		return "", fmt.Errorf("resolving current namespace: %w", err)
 	}
 	return ns, nil
 }
 
-// kubectlCurrentNamespace is the completion entry point for currentNamespace:
+// KubectlCurrentNamespace is the completion entry point for currentNamespace:
 // bounded by completionTimeout, and any failure degrades to "" (no
-// completions) rather than an error, consistent with kubectlResourceNames.
-func kubectlCurrentNamespace(kubeconfig string) string {
+// completions) rather than an error, consistent with KubectlResourceNames.
+func KubectlCurrentNamespace(kubeconfig string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), completionTimeout)
 	defer cancel()
 
@@ -123,12 +123,12 @@ func kubectlCurrentNamespace(kubeconfig string) string {
 	return ns
 }
 
-// kubectlResourceNames lists the names of a resource kind (e.g. "namespace",
+// KubectlResourceNames lists the names of a resource kind (e.g. "namespace",
 // "secret") via kubectl, for use in shell completion. Any failure - kubectl
 // missing, no cluster reachable, timeout - returns an empty list rather than
 // an error, since tab completion should degrade silently, never crash or hang
 // the user's shell.
-func kubectlResourceNames(kind, namespace, kubeconfig string) []string {
+func KubectlResourceNames(kind, namespace, kubeconfig string) []string {
 	kcArgs, err := kubeconfigArgs(kubeconfig)
 	if err != nil {
 		return nil
@@ -168,26 +168,9 @@ func kubeconfigArgs(kubeconfig string) ([]string, error) {
 	if kubeconfig == "" {
 		return nil, nil
 	}
-	expanded, err := expandHome(kubeconfig)
+	expanded, err := paths.ExpandHome(kubeconfig)
 	if err != nil {
 		return nil, err
 	}
 	return []string{"--kubeconfig", expanded}, nil
-}
-
-// expandHome resolves a leading "~" to the current user's home directory.
-// exec.Command bypasses the shell, so "~" is never expanded automatically
-// the way it would be when kubectl is run directly from a terminal.
-func expandHome(path string) (string, error) {
-	if path != "~" && !strings.HasPrefix(path, "~/") {
-		return path, nil
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", err
-	}
-	if path == "~" {
-		return home, nil
-	}
-	return filepath.Join(home, path[2:]), nil
 }

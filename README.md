@@ -401,6 +401,17 @@ make vet     # go vet ./...
 make clean   # remove bin/
 ```
 
+The code is split by layer:
+
+| Path | Contents |
+| --- | --- |
+| `main.go` | Version variable and entry point. It calls `cli.Execute`. |
+| `internal/cli` | Cobra commands, flags, and shell completion wiring. |
+| `internal/manifest` | Secret and ConfigMap parsing (`yaml`, `json`, `kv`, `sops`, `sealed-secret`) and output formatting. |
+| `internal/kube` | `kubectl` calls: fetch, patch, namespace lookup. |
+| `internal/upgrade` | Release check, download, checksum, and binary replacement. |
+| `internal/paths` | Home-relative path expansion, shared by the layers above. |
+
 See [CONTRIBUTING.md](CONTRIBUTING.md) for details on contributing. Release
 notes are in [CHANGELOG.md](CHANGELOG.md).
 

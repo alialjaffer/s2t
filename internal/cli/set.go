@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -13,6 +13,9 @@ import (
 
 	"github.com/spf13/cobra"
 	"gopkg.in/yaml.v3"
+
+	"github.com/alialjaffer/s2t/internal/kube"
+	"github.com/alialjaffer/s2t/internal/manifest"
 )
 
 var (
@@ -69,7 +72,7 @@ func init() {
 func runSet(cmd *cobra.Command, args []string) error {
 	name := args[0]
 	var err error
-	kind, name, err = resolveKind(kind, name, cmd.Flags().Changed("kind"))
+	kind, name, err = manifest.ResolveKind(kind, name, cmd.Flags().Changed("kind"))
 	if err != nil {
 		return err
 	}
@@ -80,7 +83,7 @@ func runSet(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("invalid --output %q (want jsonc, json, or yaml)", setOutput)
 	}
 
-	data := DecodedData{}
+	data := manifest.DecodedData{}
 
 	if setFile != "" {
 		raw, err := os.ReadFile(setFile)
@@ -132,7 +135,7 @@ func runSet(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	formatter, err := formatterFor(setOutput, kind)
+	formatter, err := manifest.FormatterFor(setOutput, kind)
 	if err != nil {
 		return err
 	}
@@ -147,13 +150,13 @@ func runSet(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	setNamespace, err = defaultNamespace(setNamespace, setKubeconfig)
+	setNamespace, err = kube.DefaultNamespace(setNamespace, setKubeconfig)
 	if err != nil {
 		return err
 	}
 
 	fmt.Fprintf(os.Stderr, "applying merge patch to %s/%s in namespace %s\n", kind, name, setNamespace)
-	out, err := patchResource(kind, setNamespace, name, setKubeconfig, payload, setDryRun)
+	out, err := kube.PatchResource(kind, setNamespace, name, setKubeconfig, payload, setDryRun)
 	if err != nil {
 		return err
 	}
@@ -162,9 +165,9 @@ func runSet(cmd *cobra.Command, args []string) error {
 }
 
 // parsePlaintext turns plaintext input into fully decoded key/value pairs -
-// the values here are what the user typed, not base64. It mirrors parserFor
+// the values here are what the user typed, not base64. It mirrors ParserFor
 // on the decode side, but for the set/edit write path.
-func parsePlaintext(format string, raw []byte, separator string) (DecodedData, error) {
+func parsePlaintext(format string, raw []byte, separator string) (manifest.DecodedData, error) {
 	switch strings.ToLower(format) {
 	case "json":
 		return parsePlainJSON(raw, separator)
@@ -185,7 +188,7 @@ func parsePlaintext(format string, raw []byte, separator string) (DecodedData, e
 	}
 }
 
-func parsePlainJSON(raw []byte, separator string) (DecodedData, error) {
+func parsePlainJSON(raw []byte, separator string) (manifest.DecodedData, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
 
@@ -194,7 +197,7 @@ func parsePlainJSON(raw []byte, separator string) (DecodedData, error) {
 		return nil, err
 	}
 
-	decoded := DecodedData{}
+	decoded := manifest.DecodedData{}
 	if err := flatten(m, "", decoded, separator); err != nil {
 		return nil, err
 	}
@@ -204,13 +207,13 @@ func parsePlainJSON(raw []byte, separator string) (DecodedData, error) {
 	return decoded, nil
 }
 
-func parsePlainYAML(raw []byte, separator string) (DecodedData, error) {
+func parsePlainYAML(raw []byte, separator string) (manifest.DecodedData, error) {
 	var m map[string]any
 	if err := yaml.Unmarshal(raw, &m); err != nil {
 		return nil, err
 	}
 
-	decoded := DecodedData{}
+	decoded := manifest.DecodedData{}
 	if err := flatten(m, "", decoded, separator); err != nil {
 		return nil, err
 	}
@@ -223,7 +226,7 @@ func parsePlainYAML(raw []byte, separator string) (DecodedData, error) {
 // flatten walks a decoded JSON/YAML value and emits one flat key per leaf.
 // Maps nest with separator; arrays index as Key__0, Key__1 (dotnet's own
 // representation of arrays in configuration keys).
-func flatten(v any, prefix string, out DecodedData, separator string) error {
+func flatten(v any, prefix string, out manifest.DecodedData, separator string) error {
 	switch val := v.(type) {
 	case map[string]any:
 		keys := make([]string, 0, len(val))
@@ -261,18 +264,18 @@ func flatten(v any, prefix string, out DecodedData, separator string) error {
 // parseEnv parses "KEY=VALUE" pairs, one or more per line separated by commas.
 // It only splits each pair on the first "=", so values may safely contain "=".
 // Values are left verbatim (not trimmed) since whitespace can be significant.
-func parseEnv(raw []byte) (DecodedData, error) {
+func parseEnv(raw []byte) (manifest.DecodedData, error) {
 	return parseEnvPairs(raw, true)
 }
 
 // parseEnvFile is the comma-free variant used for the edit round-trip: one
 // KEY=VALUE per line, so a value containing a comma survives untouched.
-func parseEnvFile(raw []byte) (DecodedData, error) {
+func parseEnvFile(raw []byte) (manifest.DecodedData, error) {
 	return parseEnvPairs(raw, false)
 }
 
-func parseEnvPairs(raw []byte, splitCommas bool) (DecodedData, error) {
-	out := DecodedData{}
+func parseEnvPairs(raw []byte, splitCommas bool) (manifest.DecodedData, error) {
+	out := manifest.DecodedData{}
 	for _, line := range strings.Split(string(raw), "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "#") {
@@ -308,7 +311,7 @@ func parseEnvPairs(raw []byte, splitCommas bool) (DecodedData, error) {
 
 var validKey = regexp.MustCompile(`^[-._a-zA-Z0-9]+$`)
 
-func validateKeys(data DecodedData) error {
+func validateKeys(data manifest.DecodedData) error {
 	for k := range data {
 		if !validKey.MatchString(k) {
 			return fmt.Errorf("invalid key %q: keys may only contain alphanumerics, '-', '_', or '.'", k)

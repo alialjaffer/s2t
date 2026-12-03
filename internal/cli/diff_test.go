@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"encoding/base64"
@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/alialjaffer/s2t/internal/manifest"
 )
 
 func b64(s string) string {
@@ -30,8 +32,8 @@ func writeManifestFile(t *testing.T, dir, name string, data map[string]string) s
 }
 
 func TestSortedUnionKeys(t *testing.T) {
-	a := DecodedData{"shared": "1", "only-a": "1"}
-	b := DecodedData{"shared": "2", "only-b": "1"}
+	a := manifest.DecodedData{"shared": "1", "only-a": "1"}
+	b := manifest.DecodedData{"shared": "2", "only-b": "1"}
 
 	got := sortedUnionKeys(a, b)
 	want := []string{"only-a", "only-b", "shared"}
@@ -72,7 +74,7 @@ func TestRunDiff(t *testing.T) {
 
 	errCh := make(chan error, 1)
 	go func() {
-		err := runDiff(pathA, pathB, "yaml", kindSecret, true, "", "", "", "")
+		err := runDiff(pathA, pathB, "yaml", manifest.KindSecret, true, "", "", "", "")
 		w.Close()
 		errCh <- err
 	}()
@@ -118,7 +120,7 @@ func TestIsFile(t *testing.T) {
 // error should come from the (mocked-out-by-absence) kubectl call, not from
 // os.ReadFile.
 func TestDecodeSourceDispatchesToLiveFetch(t *testing.T) {
-	_, err := decodeSource("does-not-exist-on-disk", "any", kindSecret, "default", "")
+	_, err := decodeSource("does-not-exist-on-disk", "any", manifest.KindSecret, "default", "")
 	if err == nil {
 		t.Fatal("decodeSource() error = nil, want an error (no live cluster in test env)")
 	}

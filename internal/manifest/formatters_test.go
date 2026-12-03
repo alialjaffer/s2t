@@ -1,4 +1,4 @@
-package main
+package manifest
 
 import (
 	"bytes"
@@ -40,7 +40,7 @@ func TestPatchJSONFormatter(t *testing.T) {
 	var out bytes.Buffer
 	data := DecodedData{"username": "user", "password": "pass123"}
 
-	if err := (patchJSONFormatter{kind: kindSecret, indent: true}).Format(&out, data); err != nil {
+	if err := (patchJSONFormatter{kind: KindSecret, indent: true}).Format(&out, data); err != nil {
 		t.Fatalf("Format() error = %v", err)
 	}
 
@@ -54,7 +54,7 @@ func TestPatchJSONFormatterConfigMap(t *testing.T) {
 	var out bytes.Buffer
 	data := DecodedData{"config.yaml": "key: value"}
 
-	if err := (patchJSONFormatter{kind: kindConfigMap, indent: true}).Format(&out, data); err != nil {
+	if err := (patchJSONFormatter{kind: KindConfigMap, indent: true}).Format(&out, data); err != nil {
 		t.Fatalf("Format() error = %v", err)
 	}
 
@@ -68,7 +68,7 @@ func TestPatchJSONCompactFormatter(t *testing.T) {
 	var out bytes.Buffer
 	data := DecodedData{"username": "user", "password": "pass123"}
 
-	if err := (patchJSONFormatter{kind: kindSecret}).Format(&out, data); err != nil {
+	if err := (patchJSONFormatter{kind: KindSecret}).Format(&out, data); err != nil {
 		t.Fatalf("Format() error = %v", err)
 	}
 
@@ -82,7 +82,7 @@ func TestPatchYAMLFormatter(t *testing.T) {
 	var out bytes.Buffer
 	data := DecodedData{"username": "user", "password": "pass123"}
 
-	if err := (patchYAMLFormatter{kind: kindSecret}).Format(&out, data); err != nil {
+	if err := (patchYAMLFormatter{kind: KindSecret}).Format(&out, data); err != nil {
 		t.Fatalf("Format() error = %v", err)
 	}
 
@@ -102,7 +102,7 @@ func TestPatchYAMLFormatterConfigMap(t *testing.T) {
 	var out bytes.Buffer
 	data := DecodedData{"config.yaml": "key: value"}
 
-	if err := (patchYAMLFormatter{kind: kindConfigMap}).Format(&out, data); err != nil {
+	if err := (patchYAMLFormatter{kind: KindConfigMap}).Format(&out, data); err != nil {
 		t.Fatalf("Format() error = %v", err)
 	}
 
@@ -124,23 +124,23 @@ func TestFormatterFor(t *testing.T) {
 	}{
 		{output: "", want: plainFormatter{}},
 		{output: "env", want: envFormatter{}},
-		{output: "json", want: patchJSONFormatter{kind: kindSecret, indent: true}},
-		{output: "jsonc", want: patchJSONFormatter{kind: kindSecret}},
-		{output: "yaml", want: patchYAMLFormatter{kind: kindSecret}},
+		{output: "json", want: patchJSONFormatter{kind: KindSecret, indent: true}},
+		{output: "jsonc", want: patchJSONFormatter{kind: KindSecret}},
+		{output: "yaml", want: patchYAMLFormatter{kind: KindSecret}},
 		{output: "toml", wantErr: true},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.output, func(t *testing.T) {
-			got, err := formatterFor(tt.output, kindSecret)
+			got, err := FormatterFor(tt.output, KindSecret)
 			if (err != nil) != tt.wantErr {
-				t.Fatalf("formatterFor() error = %v, wantErr %v", err, tt.wantErr)
+				t.Fatalf("FormatterFor() error = %v, wantErr %v", err, tt.wantErr)
 			}
 			if tt.wantErr {
 				return
 			}
 			if !reflect.DeepEqual(got, tt.want) {
-				t.Errorf("formatterFor() = %v, want %v", got, tt.want)
+				t.Errorf("FormatterFor() = %v, want %v", got, tt.want)
 			}
 		})
 	}

@@ -1,7 +1,6 @@
-package main
+package upgrade
 
 import (
-	"bufio"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -9,94 +8,29 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/spf13/cobra"
 )
 
 const (
-	repo        = "alialjaffer/s2t"
-	brewFormula = "alialjaffer/tap/s2t"
+	repo = "alialjaffer/s2t"
+
+	// BrewFormula is the tap formula s2t upgrades through when the running
+	// binary sits in a Homebrew Cellar.
+	BrewFormula = "alialjaffer/tap/s2t"
 )
 
 var (
 	releasesAPI = "https://api.github.com/repos/" + repo + "/releases/latest"
 	downloadURL = "https://github.com/" + repo + "/releases/download"
 	httpClient  = &http.Client{Timeout: 2 * time.Minute}
-	upgradeYes  bool
 )
 
-var upgradeCmd = &cobra.Command{
-	Use:   "upgrade",
-	Short: "Upgrade s2t to the latest GitHub release",
-	Long: `upgrade compares the running version with the latest GitHub release and, after
-confirmation, downloads the binary for this OS and architecture (see "s2t version"),
-verifies its checksum, and replaces the running binary.
-
-Homebrew installs run "brew upgrade" instead, so brew's records stay correct.`,
-	Args:          cobra.NoArgs,
-	SilenceUsage:  true,
-	SilenceErrors: true,
-	RunE:          runUpgrade,
-}
-
-func init() {
-	upgradeCmd.Flags().BoolVarP(&upgradeYes, "yes", "y", false, "upgrade without asking for confirmation")
-}
-
-func runUpgrade(cmd *cobra.Command, args []string) error {
-	exe, err := os.Executable()
-	if err != nil {
-		return err
-	}
-	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
-		exe = resolved
-	}
-
-	tag, err := latestTag()
-	if err != nil {
-		return fmt.Errorf("checking latest release: %w", err)
-	}
-	latest := strings.TrimPrefix(tag, "v")
-	if version != "dev" && !isNewer(latest, version) {
-		fmt.Printf("s2t %s is up to date.\n", version)
-		return nil
-	}
-
-	fmt.Printf("New version found! %s -> %s\n", version, latest)
-	if !upgradeYes {
-		if !isTerminal(os.Stdin) {
-			return fmt.Errorf("not a terminal; pass --yes to upgrade without a prompt")
-		}
-		fmt.Print("Upgrade? [y/N] ")
-		answer, _ := bufio.NewReader(os.Stdin).ReadString('\n')
-		if a := strings.ToLower(strings.TrimSpace(answer)); a != "y" && a != "yes" {
-			return nil
-		}
-	}
-
-	if isHomebrewPath(exe) {
-		c := exec.Command("brew", "upgrade", brewFormula)
-		c.Stdout, c.Stderr = os.Stdout, os.Stderr
-		return c.Run()
-	}
-	if err := downloadAndReplace(tag, exe); err != nil {
-		return err
-	}
-	fmt.Printf("Upgraded to %s.\n", latest)
-	return nil
-}
-
-func isHomebrewPath(p string) bool {
-	return strings.Contains(filepath.ToSlash(p), "/Cellar/")
-}
-
-func latestTag() (string, error) {
+// LatestTag returns the tag name of the latest GitHub release.
+func LatestTag() (string, error) {
 	resp, err := httpClient.Get(releasesAPI)
 	if err != nil {
 		return "", err
@@ -114,10 +48,10 @@ func latestTag() (string, error) {
 	return r.TagName, nil
 }
 
-// isNewer reports whether version a is greater than b, comparing the numeric
+// IsNewer reports whether version a is greater than b, comparing the numeric
 // dot-separated parts, ignoring a "-dev" style suffix. Anything unparseable
 // counts as not newer.
-func isNewer(a, b string) bool {
+func IsNewer(a, b string) bool {
 	pa, pb := versionParts(a), versionParts(b)
 	if pa == nil || pb == nil {
 		return false
@@ -150,7 +84,8 @@ func versionParts(v string) []int {
 	return parts
 }
 
-func assetName(goos, goarch string) string {
+// AssetName is the release asset file name for a GOOS/GOARCH pair.
+func AssetName(goos, goarch string) string {
 	name := "s2t-" + goos + "-" + goarch
 	if goos == "windows" {
 		name += ".exe"
@@ -158,8 +93,15 @@ func assetName(goos, goarch string) string {
 	return name
 }
 
-func downloadAndReplace(tag, exe string) error {
-	asset := assetName(runtime.GOOS, runtime.GOARCH)
+// IsHomebrewPath reports whether p looks like a Homebrew-managed binary.
+func IsHomebrewPath(p string) bool {
+	return strings.Contains(filepath.ToSlash(p), "/Cellar/")
+}
+
+// DownloadAndReplace downloads the release binary for this platform, verifies
+// its checksum, and swaps it in for exe.
+func DownloadAndReplace(tag, exe string) error {
+	asset := AssetName(runtime.GOOS, runtime.GOARCH)
 	body, err := httpGet(downloadURL + "/" + tag + "/" + asset)
 	if err != nil {
 		return fmt.Errorf("no release binary for %s/%s: %w", runtime.GOOS, runtime.GOARCH, err)
@@ -215,18 +157,4 @@ func httpGet(url string) ([]byte, error) {
 		return nil, fmt.Errorf("GET %s: %s", url, resp.Status)
 	}
 	return io.ReadAll(resp.Body)
-}
-
-var versionCmd = &cobra.Command{
-	Use:           "version",
-	Short:         "Print the version and the OS/arch s2t upgrade would download",
-	Args:          cobra.NoArgs,
-	SilenceUsage:  true,
-	SilenceErrors: true,
-	Run: func(cmd *cobra.Command, args []string) {
-		fmt.Printf("s2t version %s\n", version)
-		fmt.Printf(" OS/Arch:       %s/%s\n", runtime.GOOS, runtime.GOARCH)
-		fmt.Printf(" Release asset: %s\n", assetName(runtime.GOOS, runtime.GOARCH))
-		fmt.Printf(" Go version:    %s\n", runtime.Version())
-	},
 }

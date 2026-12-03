@@ -1,4 +1,4 @@
-package main
+package manifest
 
 import (
 	"encoding/base64"
@@ -17,27 +17,27 @@ type SecretData map[string]string
 // this. Parse must always return still-base64-encoded values, even when the
 // underlying source (e.g. a ConfigMap's plain-text data, or a decrypted
 // SealedSecret value) isn't naturally base64 - callers re-encode as needed so
-// that decode()'s always-base64-decode step works uniformly regardless of
+// that Decode()'s always-base64-decode step works uniformly regardless of
 // source.
 type Parser interface {
 	Parse(raw []byte) (SecretData, error)
 }
 
-// kindSecret and kindConfigMap are the two --kind values. They select how
+// KindSecret and KindConfigMap are the two --kind values. They select how
 // jsonParser/yamlParser interpret a manifest's data/binaryData fields -
 // kvParser and sealedSecretParser ignore kind entirely, since neither format
 // has a defined ConfigMap shape.
 const (
-	kindSecret    = "secret"
-	kindConfigMap = "configmap"
+	KindSecret    = "secret"
+	KindConfigMap = "configmap"
 )
 
-// kindAliases maps every accepted --name kind prefix (e.g. "cm/my-cm") to its
+// KindAliases maps every accepted --name kind prefix (e.g. "cm/my-cm") to its
 // canonical kind constant.
-var kindAliases = map[string]string{
-	kindSecret:    kindSecret,
-	kindConfigMap: kindConfigMap,
-	"cm":          kindConfigMap,
+var KindAliases = map[string]string{
+	KindSecret:    KindSecret,
+	KindConfigMap: KindConfigMap,
+	"cm":          KindConfigMap,
 }
 
 // splitKindName parses a --name value that may carry a "kind/name" prefix,
@@ -52,18 +52,18 @@ func splitKindName(raw string) (kind, name string, ok bool, err error) {
 	if rest == "" {
 		return "", "", false, fmt.Errorf("missing name after %q in --name %q", prefix+"/", raw)
 	}
-	kind, known := kindAliases[prefix]
+	kind, known := KindAliases[prefix]
 	if !known {
 		return "", "", false, fmt.Errorf("unknown resource kind %q in --name %q (want secret, configmap, or cm)", prefix, raw)
 	}
 	return kind, rest, true, nil
 }
 
-// resolveKind folds a possibly "kind/name"-prefixed name (e.g. "cm/my-cm")
+// ResolveKind folds a possibly "kind/name"-prefixed name (e.g. "cm/my-cm")
 // into the active kind. kindChanged reports whether --kind was set explicitly:
 // when it was and disagrees with the prefix, that's a conflict; callers with no
 // --kind flag (diff's per-side override) pass false so the prefix just wins.
-func resolveKind(kind, name string, kindChanged bool) (string, string, error) {
+func ResolveKind(kind, name string, kindChanged bool) (string, string, error) {
 	parsedKind, plainName, ok, err := splitKindName(name)
 	if err != nil {
 		return "", "", err
@@ -77,19 +77,20 @@ func resolveKind(kind, name string, kindChanged bool) (string, string, error) {
 	return parsedKind, plainName, nil
 }
 
-func parserFor(format, kind string) (Parser, error) {
+// ParserFor returns the parser for an input format and resource kind.
+func ParserFor(format, kind string) (Parser, error) {
 	switch strings.ToLower(format) {
 	case "yaml", "yml":
 		return yamlParser{kind: kind}, nil
 	case "json":
 		return jsonParser{kind: kind}, nil
 	case "kv":
-		if kind == kindConfigMap {
-			return nil, fmt.Errorf("--kind configmap is only supported with --format json, yaml, or any")
+		if kind == KindConfigMap {
+			return nil, fmt.Errorf("--kind configmap is only supported with --format json, yaml, sops, or any")
 		}
 		return kvParser{}, nil
 	case "sealed-secret":
-		if kind == kindConfigMap {
+		if kind == KindConfigMap {
 			return nil, fmt.Errorf("--kind configmap is only supported with --format json, yaml, sops, or any")
 		}
 		return sealedSecretParser{}, nil
@@ -118,7 +119,7 @@ type k8sManifest struct {
 func normalizeForKind(kind string, m k8sManifest) (SecretData, error) {
 	result := make(SecretData, len(m.Data)+len(m.BinaryData))
 
-	if kind == kindConfigMap {
+	if kind == KindConfigMap {
 		for key, value := range m.Data {
 			result[key] = base64.StdEncoding.EncodeToString([]byte(value))
 		}
@@ -131,7 +132,7 @@ func normalizeForKind(kind string, m k8sManifest) (SecretData, error) {
 		return result, nil
 	}
 
-	// kindSecret (default): Data is already base64, unchanged from before
+	// KindSecret (default): Data is already base64, unchanged from before
 	// --kind existed.
 	for key, value := range m.Data {
 		result[key] = value
@@ -200,12 +201,12 @@ type anyParser struct{ kind string }
 
 func (p anyParser) Parse(raw []byte) (SecretData, error) {
 	formats := []string{"json", "yaml", "kv"}
-	if p.kind == kindConfigMap {
+	if p.kind == KindConfigMap {
 		formats = []string{"json", "yaml"} // kv has no data/binaryData split
 	}
 
 	for _, f := range formats {
-		parser, err := parserFor(f, p.kind)
+		parser, err := ParserFor(f, p.kind)
 		if err != nil {
 			continue
 		}

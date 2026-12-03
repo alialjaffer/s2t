@@ -1,4 +1,4 @@
-package main
+package manifest
 
 import (
 	"crypto/rand"
@@ -11,13 +11,15 @@ import (
 
 	sscrypto "github.com/bitnami/sealed-secrets/pkg/crypto"
 	"gopkg.in/yaml.v3"
+
+	"github.com/alialjaffer/s2t/internal/paths"
 )
 
-// sealedSecretKeyEnvVar names the environment variable holding a path to the
+// SealedSecretKeyEnvVar names the environment variable holding a path to the
 // sealed-secrets controller's private key PEM file. A file path, not the key
 // material itself, mirrors --kubeconfig: the key never touches argv or the
 // env var's own value.
-const sealedSecretKeyEnvVar = "S2T_SEALED_SECRETS_KEY_FILE"
+const SealedSecretKeyEnvVar = "S2T_SEALED_SECRETS_KEY_FILE"
 
 // sealedSecretManifest covers only the fields needed to decrypt a
 // SealedSecret's values: metadata for label derivation, and the encrypted
@@ -72,27 +74,27 @@ func parseRSAPrivateKeyPEM(raw []byte) (*rsa.PrivateKey, error) {
 	return rsaKey, nil
 }
 
-// loadSealedSecretKey reads the private key path from sealedSecretKeyEnvVar
+// loadSealedSecretKey reads the private key path from SealedSecretKeyEnvVar
 // and parses it.
 func loadSealedSecretKey() (*rsa.PrivateKey, error) {
-	path := os.Getenv(sealedSecretKeyEnvVar)
+	path := os.Getenv(SealedSecretKeyEnvVar)
 	if path == "" {
-		return nil, fmt.Errorf("%s must be set to the path of the sealed-secrets controller's private key PEM file", sealedSecretKeyEnvVar)
+		return nil, fmt.Errorf("%s must be set to the path of the sealed-secrets controller's private key PEM file", SealedSecretKeyEnvVar)
 	}
 
-	path, err := expandHome(path)
+	path, err := paths.ExpandHome(path)
 	if err != nil {
-		return nil, fmt.Errorf("resolving %s: %w", sealedSecretKeyEnvVar, err)
+		return nil, fmt.Errorf("resolving %s: %w", SealedSecretKeyEnvVar, err)
 	}
 
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("reading %s: %w", sealedSecretKeyEnvVar, err)
+		return nil, fmt.Errorf("reading %s: %w", SealedSecretKeyEnvVar, err)
 	}
 
 	key, err := parseRSAPrivateKeyPEM(raw)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", sealedSecretKeyEnvVar, err)
+		return nil, fmt.Errorf("%s: %w", SealedSecretKeyEnvVar, err)
 	}
 	return key, nil
 }
@@ -132,7 +134,7 @@ func (sealedSecretParser) Parse(raw []byte) (SecretData, error) {
 		}
 
 		// Re-encode to base64: Parser.Parse is contractually supposed to
-		// return still-base64-encoded SecretData, since decode() always
+		// return still-base64-encoded SecretData, since Decode() always
 		// base64-decodes afterward. Encoding what we just decrypted looks
 		// redundant, but it lets this format slot into the existing
 		// pipeline (decode/formatters) with zero changes elsewhere.

@@ -1,4 +1,4 @@
-package main
+package kube
 
 import (
 	"os"
@@ -6,37 +6,6 @@ import (
 	"reflect"
 	"testing"
 )
-
-func TestExpandHome(t *testing.T) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		t.Fatalf("os.UserHomeDir() failed: %v", err)
-	}
-
-	tests := []struct {
-		name string
-		path string
-		want string
-	}{
-		{name: "bare tilde expands to home", path: "~", want: home},
-		{name: "tilde slash expands relative to home", path: "~/.kube/config", want: filepath.Join(home, ".kube/config")},
-		{name: "absolute path is unchanged", path: "/etc/kube/config", want: "/etc/kube/config"},
-		{name: "empty path is unchanged", path: "", want: ""},
-		{name: "tilde without slash is not expanded", path: "~foo/config", want: "~foo/config"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := expandHome(tt.path)
-			if err != nil {
-				t.Fatalf("expandHome(%q) returned error: %v", tt.path, err)
-			}
-			if got != tt.want {
-				t.Errorf("expandHome(%q) = %q, want %q", tt.path, got, tt.want)
-			}
-		})
-	}
-}
 
 // TestKubeconfigArgs pins the behavior the KUBECONFIG-vs---kubeconfig fix
 // depends on: an empty kubeconfig (no explicit --kubeconfig override) must
@@ -110,12 +79,5 @@ func TestFetchResourceJSONArgsOmitKubeconfigWhenUnset(t *testing.T) {
 	want := []string{"get", "secret", "my-secret", "-n", "default", "-o", "json"}
 	if !reflect.DeepEqual(args, want) {
 		t.Errorf("args = %#v, want %#v", args, want)
-	}
-}
-
-func TestCompleteNamesEmptyPrefixWithoutNamespace(t *testing.T) {
-	got, _ := completeNames("", "", "")
-	if len(got) != 0 {
-		t.Fatalf("expected no completions, got %v", got)
 	}
 }

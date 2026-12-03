@@ -1,4 +1,4 @@
-package main
+package manifest
 
 import (
 	"bytes"
@@ -34,14 +34,14 @@ func TestDecode(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var warnOut bytes.Buffer
-			got := decode(&warnOut, tt.data)
+			got := Decode(&warnOut, tt.data)
 
 			if len(got) != len(tt.want) {
-				t.Fatalf("decode() = %v, want %v", got, tt.want)
+				t.Fatalf("Decode() = %v, want %v", got, tt.want)
 			}
 			for k, v := range tt.want {
 				if got[k] != v {
-					t.Errorf("decode()[%q] = %q, want %q", k, got[k], v)
+					t.Errorf("Decode()[%q] = %q, want %q", k, got[k], v)
 				}
 			}
 
@@ -58,19 +58,19 @@ func TestDecode(t *testing.T) {
 func TestMaskValues(t *testing.T) {
 	data := DecodedData{"short": "a", "long": "a-much-longer-secret-value"}
 
-	got := maskValues(data)
+	got := MaskValues(data)
 
 	if len(got) != len(data) {
-		t.Fatalf("maskValues() = %v, want same key count as %v", got, data)
+		t.Fatalf("MaskValues() = %v, want same key count as %v", got, data)
 	}
 	for k := range data {
-		if got[k] != maskPlaceholder {
-			t.Errorf("maskValues()[%q] = %q, want %q", k, got[k], maskPlaceholder)
+		if got[k] != MaskPlaceholder {
+			t.Errorf("MaskValues()[%q] = %q, want %q", k, got[k], MaskPlaceholder)
 		}
 	}
 	// Both values must mask to the exact same placeholder, regardless of the
 	// real value's length - a length-preserving mask would leak length.
 	if got["short"] != got["long"] {
-		t.Errorf("maskValues() placeholders differ by input length: %q vs %q", got["short"], got["long"])
+		t.Errorf("MaskValues() placeholders differ by input length: %q vs %q", got["short"], got["long"])
 	}
 }
