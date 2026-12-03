@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `--format sops` decrypts SOPS-encrypted Secret and ConfigMap manifests by running
+  the `sops` CLI, so age, PGP, cloud KMS, and Vault keys work with the key setup you
+  already have. `sops` must be on `PATH`.
+
+### Fixed
+
+- `stringData` in YAML and JSON Secret manifests is now decoded, and it overrides
+  `data` for the same key, matching the API server.
+
 ## [0.2.4] - 2026-10-20
 
 ### Fixed

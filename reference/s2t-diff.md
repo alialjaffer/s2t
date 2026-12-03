@@ -58,7 +58,7 @@ A `kind/` prefix sets the kind for that argument only.
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
-| `-t`, `--format` | string | `any` | Input format of file arguments. Live arguments are always JSON. |
+| `-t`, `--format` | string | `any` | Input format of file arguments: `any`, `json`, `yaml`, `kv`, `sops`, or `sealed-secret`. Live arguments are always JSON. |
 | `-k`, `--kind` | string | `secret` | Kind for both arguments, unless a `kind/` prefix overrides it. |
 
 ## Examples
@@ -166,6 +166,21 @@ s2t diff -t kv old.kv new.kv
 ```bash
 export S2T_SEALED_SECRETS_KEY_FILE=~/.config/s2t/sealed-secrets-key.pem
 s2t diff -t sealed-secret sealed-staging.yaml sealed-prod.yaml
+```
+
+### Compare two SOPS-encrypted files (`-t sops`)
+
+```bash
+s2t diff -t sops secret.enc.yaml secret.old.enc.yaml
+```
+
+Both sides go through `sops decrypt`, so the comparison shows plaintext values. The `sops` CLI must be on `PATH`, with its keys set up as usual.
+
+`-t sops` applies to both arguments. To compare an encrypted file with a plaintext one, decrypt it first and diff the two plaintext files:
+
+```bash
+sops decrypt secret.enc.yaml > secret.yaml
+s2t diff secret.yaml secret.old.yaml
 ```
 
 ### Fail a CI job on drift

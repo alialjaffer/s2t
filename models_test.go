@@ -156,6 +156,9 @@ func TestParserFor(t *testing.T) {
 		{format: "", kind: kindSecret, wantErr: true},
 		{format: "kv", kind: kindConfigMap, wantErr: true},
 		{format: "sealed-secret", kind: kindConfigMap, wantErr: true},
+		{format: "sops", kind: kindSecret, want: sopsParser{kind: kindSecret}},
+		{format: "SOPS", kind: kindSecret, want: sopsParser{kind: kindSecret}},
+		{format: "sops", kind: kindConfigMap, want: sopsParser{kind: kindConfigMap}},
 	}
 
 	for _, tt := range tests {
@@ -239,6 +242,40 @@ func TestNormalizeForKindSecretUnchanged(t *testing.T) {
 	}
 	if got["password"] != "cGFzczEyMw==" {
 		t.Errorf("normalizeForKind()[password] = %q, want unchanged %q", got["password"], "cGFzczEyMw==")
+	}
+}
+
+func TestNormalizeForKindSecretStringData(t *testing.T) {
+	tests := []struct {
+		name string
+		m    k8sManifest
+		want SecretData
+	}{
+		{
+			name: "stringData is base64-encoded like the API server does",
+			m:    k8sManifest{StringData: map[string]string{"password": "s3cret"}},
+			want: SecretData{"password": "czNjcmV0"},
+		},
+		{
+			name: "stringData overrides data for the same key",
+			m: k8sManifest{
+				Data:       map[string]string{"password": "b2xk", "user": "YWRtaW4="},
+				StringData: map[string]string{"password": "new"},
+			},
+			want: SecretData{"password": "bmV3", "user": "YWRtaW4="},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := normalizeForKind(kindSecret, tt.m)
+			if err != nil {
+				t.Fatalf("normalizeForKind() error = %v", err)
+			}
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("normalizeForKind() = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }
 

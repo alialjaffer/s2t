@@ -40,7 +40,7 @@ If you give no name, no `-f`, and stdin is a terminal, `s2t` prints the usage an
 | Flag | Type | Default | Description |
 |---|---|---|---|
 | `-f`, `--file` | string | stdin | Path to a manifest or `kv` file. |
-| `-t`, `--format` | string | `any` | Input format: `any`, `json`, `yaml`, `kv`, or `sealed-secret`. Ignored for a live fetch. |
+| `-t`, `--format` | string | `any` | Input format: `any`, `json`, `yaml`, `kv`, `sops`, or `sealed-secret`. Ignored for a live fetch. |
 | `-k`, `--kind` | string | `secret` | Resource kind: `secret` or `configmap`. |
 | `-n`, `--namespace` | string | current context | Namespace of the live resource. |
 | `--kubeconfig` | string | `$KUBECONFIG`, then `~/.kube/config` | Path to a kubeconfig file. A leading `~` is expanded. |
@@ -98,9 +98,10 @@ The accepted values depend on the command.
 | `yaml`, `yml` | A Kubernetes manifest in YAML. | A YAML mapping of plaintext values. |
 | `kv` | `key: base64value` pairs, separated by commas or newlines. | Same as `env`. |
 | `env` | Not accepted. | `KEY=value` pairs, separated by commas or newlines. |
+| `sops` | A SOPS-encrypted Secret or ConfigMap manifest. Needs the `sops` CLI on `PATH`. | Not accepted. |
 | `sealed-secret` | A SealedSecret manifest. Needs `S2T_SEALED_SECRETS_KEY_FILE`. | Not accepted. |
 
-With `--kind configmap`, `s2t` and `s2t diff` accept only `any`, `json`, and `yaml`.
+With `--kind configmap`, `s2t` and `s2t diff` accept only `any`, `json`, `yaml`, and `sops`.
 
 ### Resource names
 
@@ -131,6 +132,7 @@ Colored output also turns off when stdout is not a terminal or `TERM=dumb`.
 
 `kubectl` must be on `PATH` for any command that reads or writes a live resource.
 Decoding a file or stdin does not need `kubectl`.
+`sops` must be on `PATH` for `-t sops`.
 
 ## Exit status
 
@@ -261,6 +263,22 @@ s2t -f sealed.yaml -t sealed-secret
 
 The key file must hold a PEM-encoded RSA key in PKCS#1 or PKCS#8 form.
 `s2t` honors the `cluster-wide` and `namespace-wide` scope annotations.
+
+### Decrypt a SOPS-encrypted manifest (`-t sops`)
+
+> [!IMPORTANT]
+> Install the `sops` CLI first, and set up its keys the way you normally do. `-t any` never selects this format.
+
+```bash
+export SOPS_AGE_KEY_FILE=~/.config/s2t/age.txt
+s2t -f secret.enc.yaml -t sops
+```
+
+`-t sops` runs `sops decrypt` on the input, so age, PGP, cloud KMS, and Vault keys all work through the `sops` CLI's own configuration.
+The `-k configmap` flag works with this format.
+
+A Secret manifest can carry `data` (base64) or `stringData` (plaintext).
+`s2t` accepts both in YAML and JSON input. When a key is in both, `stringData` wins, as it does in the API server.
 
 ### Decode a ConfigMap file (`-k configmap`)
 
@@ -431,6 +449,8 @@ s2t version 0.2.4
 | `unknown resource kind "X" (want secret, configmap, or cm)` | The first of two arguments is not a known kind. |
 | `--kind X conflicts with resource kind "Y" ...` | `--kind` and the kind in the name differ. |
 | `conflicting name: positional argument "X" and --name "Y" differ` | The `name` argument and `--name` differ. |
-| `--kind configmap is only supported with --format json, yaml, or any` | `-k configmap` was used with `kv` or `sealed-secret`. |
+| `--kind configmap is only supported with --format json, yaml, sops, or any` | `-k configmap` was used with `kv` or `sealed-secret`. |
 | `S2T_SEALED_SECRETS_KEY_FILE must be set ...` | `-t sealed-secret` was used without the key file. |
+| `sops not found on PATH ...` | `-t sops` was used but the `sops` CLI is not installed. |
+| `sops decrypt failed: ...` | `sops` could not decrypt the input. The message after the colon is sops' own error, for example a missing key or a MAC mismatch. |
 | `<kind> "X" not found in namespace "Y"` | The live resource does not exist. |

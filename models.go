@@ -90,23 +90,27 @@ func parserFor(format, kind string) (Parser, error) {
 		return kvParser{}, nil
 	case "sealed-secret":
 		if kind == kindConfigMap {
-			return nil, fmt.Errorf("--kind configmap is only supported with --format json, yaml, or any")
+			return nil, fmt.Errorf("--kind configmap is only supported with --format json, yaml, sops, or any")
 		}
 		return sealedSecretParser{}, nil
+	case "sops":
+		return sopsParser{kind: kind}, nil
 	case "any":
 		return anyParser{kind: kind}, nil
 	default:
-		return nil, fmt.Errorf("unknown format %q (want yaml, json, kv, or sealed-secret)", format)
+		return nil, fmt.Errorf("unknown format %q (want yaml, json, kv, sops, or sealed-secret)", format)
 	}
 }
 
-// k8sManifest mirrors the two fields we care about in a real Kubernetes
-// Secret or ConfigMap object. Secrets only ever populate Data (always
-// base64). ConfigMaps populate Data with plain text and, optionally,
-// BinaryData with base64 (for actual binary content).
+// k8sManifest mirrors the fields we care about in a real Kubernetes Secret
+// or ConfigMap object. Secrets populate Data (always base64) and/or
+// StringData (plain text, encoded by the API server). ConfigMaps populate
+// Data with plain text and, optionally, BinaryData with base64 (for actual
+// binary content).
 type k8sManifest struct {
 	Data       map[string]string `json:"data" yaml:"data"`
 	BinaryData map[string]string `json:"binaryData" yaml:"binaryData"`
+	StringData map[string]string `json:"stringData" yaml:"stringData"`
 }
 
 // normalizeForKind folds a manifest's data/binaryData into a single
@@ -131,6 +135,11 @@ func normalizeForKind(kind string, m k8sManifest) (SecretData, error) {
 	// --kind existed.
 	for key, value := range m.Data {
 		result[key] = value
+	}
+	// The API server base64-encodes stringData and lets it win over data for
+	// the same key, so mirror that here.
+	for key, value := range m.StringData {
+		result[key] = base64.StdEncoding.EncodeToString([]byte(value))
 	}
 	return result, nil
 }

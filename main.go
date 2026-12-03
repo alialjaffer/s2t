@@ -74,7 +74,7 @@ func init() {
 	rootCmd.Version = version
 
 	persistent := rootCmd.PersistentFlags()
-	persistent.StringVarP(&format, "format", "t", "any", "input format: yaml, json, kv, or sealed-secret (ignored when fetching a resource by name; sealed-secret requires "+sealedSecretKeyEnvVar+")")
+	persistent.StringVarP(&format, "format", "t", "any", "input format: yaml, json, kv, sops, or sealed-secret (ignored when fetching a resource by name; sealed-secret requires "+sealedSecretKeyEnvVar+", sops requires the sops CLI on PATH)")
 	persistent.StringVarP(&kind, "kind", "k", kindSecret, "resource kind: secret or configmap")
 
 	flags := rootCmd.Flags()
