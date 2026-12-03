@@ -16,7 +16,8 @@ in a few different shapes. It can also diff secrets (`s2t diff`) and update
 live ones (`s2t set`, `s2t edit`).
 
 `kubectl` is only required for live-fetching a resource by name. Decoding a
-file (`-f`) or piped stdin doesn't need it installed at all.
+file (`-f`) or piped stdin doesn't need it installed at all. `sops` is only
+required for `--format sops`.
 
 **Documentation:** [docs.alialjaffer.com/projects/s2t](https://docs.alialjaffer.com/projects/s2t/), including the full [command reference](https://docs.alialjaffer.com/projects/s2t/reference/).
 
@@ -126,7 +127,7 @@ $ s2t argocd-initial-admin-secret -n argocd -ojsonc # print as compact json (sin
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | `[name]` or `[kind] [name]` | Positional: name of the resource to fetch live via `kubectl` — a plain name (uses `--kind`), `kind/name` (e.g. `secret/my-secret`, `cm/my-cm`), or `kind name` as two separate arguments | -                                                       |
 | `-f`, `--file`      | Path to a file containing secret data                                                                                                           | `stdin`                                                 |
-| `-t`, `--format`    | Input format: `yaml`, `json`, `kv`, or `sealed-secret` (`sealed-secret` must be requested explicitly), if empty, use `any` which auto-detects   | `any`                                                   |
+| `-t`, `--format`    | Input format: `yaml`, `json`, `kv`, `sops`, or `sealed-secret` (`sops` and `sealed-secret` must be requested explicitly), if empty, use `any` which auto-detects   | `any`                                                   |
 | `-k`, `--kind`      | Resource kind: `secret` or `configmap`                                                                                                          | `secret`                                                |
 | `--name`            | Same as the positional `[name]` argument; useful if you'd rather be explicit or the name collides with a subcommand (e.g. `diff`, `set`, `edit`)               | -                                                       |
 | `-n`, `--namespace` | Kubernetes namespace (used when fetching a resource by name)                                                                                    | defaults to the kubeconfig's current context if omitted |
@@ -192,6 +193,27 @@ The key is read from a file path, not the env var's value directly, so the key m
 > [!NOTE]
 > This isn't auto-detected by `-t any`. It must be requested explicitly, since it depends on external key material that no other format needs.
 
+### SOPS
+
+`s2t -f secret.enc.yaml -t sops` decrypts a manifest encrypted with [SOPS](https://github.com/getsops/sops) and shows the plaintext values. `s2t` runs the `sops` CLI, so every key setup works unchanged: age, PGP, cloud KMS, and HashiCorp Vault. Keep using `SOPS_AGE_KEY_FILE`, `SOPS_PGP_FP`, or your cloud credentials exactly as you do with `sops` itself:
+
+```bash
+s2t -f secret.enc.yaml -t sops
+s2t diff -t sops secret.enc.yaml secret.old.enc.yaml
+sops decrypt secret.enc.yaml | s2t
+```
+
+`-t sops` applies to both `diff` arguments, so compare two encrypted files. To compare an encrypted file with a plaintext one, decrypt it first with `sops decrypt` and diff the two plaintext files.
+
+The `sops` binary must be on `PATH`. If it is missing, `s2t` stops with a clear error instead of a decode failure.
+
+Secret manifests can use `data` (base64) or `stringData` (plaintext). YAML and JSON input support both, and `stringData` wins over `data` for the same key, matching the API server.
+
+> [!NOTE]
+> This isn't auto-detected by `-t any`. It must be requested explicitly, since it depends on an external binary.
+
+Encryption at rest on the cluster (EncryptionConfiguration, KMS v2) needs nothing from `s2t`: the API server decrypts before `kubectl` returns the Secret, so live fetches already show plaintext.
+
 ### ConfigMaps
 
 `-k configmap` decodes a ConfigMap instead of a Secret. ConfigMaps store `data` as plain text (not base64) plus an optional `binaryData` for actual binary content — the opposite of a Secret's always-base64 `data` — so `s2t` handles both fields correctly and merges them into one output, whether they're used separately or together in the same manifest:
@@ -202,7 +224,7 @@ s2t app-config -n prod -k configmap                # live fetch
 s2t -f app-config.yaml -k configmap -o jsonc       # patch payload wraps as {"data": ...}, not stringData
 ```
 
-`-k configmap` only combines with `--format json`, `yaml`, or `any` — `kv` and `sealed-secret` have no defined ConfigMap shape and are rejected with a clear error.
+`-k configmap` only combines with `--format json`, `yaml`, `sops`, or `any`. `kv` and `sealed-secret` have no defined ConfigMap shape and are rejected with a clear error.
 
 The kind can also be given positionally instead of via `-k`, matching kubectl's `TYPE/NAME` and `TYPE NAME` forms:
 
@@ -378,6 +400,17 @@ make test    # go test ./...
 make vet     # go vet ./...
 make clean   # remove bin/
 ```
+
+The code is split by layer:
+
+| Path | Contents |
+| --- | --- |
+| `main.go` | Version variable and entry point. It calls `cli.Execute`. |
+| `internal/cli` | Cobra commands, flags, and shell completion wiring. |
+| `internal/manifest` | Secret and ConfigMap parsing (`yaml`, `json`, `kv`, `sops`, `sealed-secret`) and output formatting. |
+| `internal/kube` | `kubectl` calls: fetch, patch, namespace lookup. |
+| `internal/upgrade` | Release check, download, checksum, and binary replacement. |
+| `internal/paths` | Home-relative path expansion, shared by the layers above. |
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for details on contributing. Release
 notes are in [CHANGELOG.md](CHANGELOG.md).

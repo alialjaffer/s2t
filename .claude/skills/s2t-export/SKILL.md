@@ -15,6 +15,7 @@ Source: `s2t <name> -n <ns>` (live), `-f file`, or stdin. Add `-k configmap` for
 | Selected keys | `--only key1,key2` |
 | Safe to share | `--mask` |
 | Sealed Secret | `S2T_SEALED_SECRETS_KEY_FILE=<pem> s2t -f sealed.yaml -t sealed-secret` |
+| SOPS-encrypted file | `s2t -f secret.enc.yaml -t sops` |
 
 Rules:
 - `--mask` cannot combine with `-o json|jsonc|yaml`. Masked values would overwrite the real secret.

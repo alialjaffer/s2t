@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"fmt"
@@ -7,6 +7,9 @@ import (
 
 	"github.com/fatih/color"
 	"github.com/spf13/cobra"
+
+	"github.com/alialjaffer/s2t/internal/kube"
+	"github.com/alialjaffer/s2t/internal/manifest"
 )
 
 var (
@@ -84,15 +87,15 @@ func printDiffLine(c *color.Color, prefix, key, value string, showValues bool) {
 	c.Fprintf(os.Stdout, "%s %s\n", prefix, key)
 }
 
-// decodeFile runs a manifest file through the same parserFor/decode pipeline
+// decodeFile runs a manifest file through the same parser and decode pipeline
 // as the root command, so diff sees exactly what `s2t -f <path>` would show.
-func decodeFile(path, format, kind string) (DecodedData, error) {
+func decodeFile(path, format, kind string) (manifest.DecodedData, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
 
-	parser, err := parserFor(format, kind)
+	parser, err := manifest.ParserFor(format, kind)
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +105,7 @@ func decodeFile(path, format, kind string) (DecodedData, error) {
 		return nil, fmt.Errorf("parsing input: %w", err)
 	}
 
-	return decode(os.Stderr, data), nil
+	return manifest.Decode(os.Stderr, data), nil
 }
 
 // decodeSource resolves one diff argument, dispatching to decodeFile if src
@@ -110,7 +113,7 @@ func decodeFile(path, format, kind string) (DecodedData, error) {
 // otherwise - the same file-vs-name distinction the root command makes via
 // -f vs a positional name, but inferred here since diff's positional
 // arguments serve double duty.
-func decodeSource(src, format, kind, namespace, kubeconfig string) (DecodedData, error) {
+func decodeSource(src, format, kind, namespace, kubeconfig string) (manifest.DecodedData, error) {
 	if isFile(src) {
 		return decodeFile(src, format, kind)
 	}
@@ -131,25 +134,25 @@ func isFile(path string) bool {
 // show. name may carry a "kind/name" prefix (e.g. "cm/app-config"), which
 // overrides kind for this source only, matching the root command's own
 // kind/name positional syntax.
-func decodeLive(name, kind, namespace, kubeconfig string) (DecodedData, error) {
-	kind, name, err := resolveKind(kind, name, false)
+func decodeLive(name, kind, namespace, kubeconfig string) (manifest.DecodedData, error) {
+	kind, name, err := manifest.ResolveKind(kind, name, false)
 	if err != nil {
 		return nil, err
 	}
 
-	namespace, err = defaultNamespace(namespace, kubeconfig)
+	namespace, err = kube.DefaultNamespace(namespace, kubeconfig)
 	if err != nil {
 		return nil, err
 	}
 
-	raw, err := fetchResourceJSON(kind, namespace, name, kubeconfig)
+	raw, err := kube.FetchResourceJSON(kind, namespace, name, kubeconfig)
 	if err != nil {
 		return nil, err
 	}
 
 	// kubectl -o json always produces JSON, so the parser choice is forced,
 	// same as the root command's live fetch path.
-	parser, err := parserFor("json", kind)
+	parser, err := manifest.ParserFor("json", kind)
 	if err != nil {
 		return nil, err
 	}
@@ -159,7 +162,7 @@ func decodeLive(name, kind, namespace, kubeconfig string) (DecodedData, error) {
 		return nil, fmt.Errorf("parsing input: %w", err)
 	}
 
-	return decode(os.Stderr, data), nil
+	return manifest.Decode(os.Stderr, data), nil
 }
 
 // firstNonEmpty returns a, or b if a is empty - used to let a per-side
@@ -171,9 +174,9 @@ func firstNonEmpty(a, b string) string {
 	return b
 }
 
-// sortedUnionKeys returns the sorted union of a's and b's keys, so diff
-// output is stable and reproducible like sortedKeys.
-func sortedUnionKeys(a, b DecodedData) []string {
+// sortedUnionKeys returns the sorted union of a's and b's keys, the same
+// stable order the rest of s2t prints in.
+func sortedUnionKeys(a, b manifest.DecodedData) []string {
 	seen := make(map[string]struct{}, len(a)+len(b))
 	for k := range a {
 		seen[k] = struct{}{}

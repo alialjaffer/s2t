@@ -1,4 +1,4 @@
-package main
+package upgrade
 
 import "testing"
 
@@ -11,8 +11,8 @@ func TestIsHomebrewPath(t *testing.T) {
 		"/usr/local/bin/s2t":                              false,
 	}
 	for p, want := range tests {
-		if got := isHomebrewPath(p); got != want {
-			t.Errorf("isHomebrewPath(%q) = %v, want %v", p, got, want)
+		if got := IsHomebrewPath(p); got != want {
+			t.Errorf("IsHomebrewPath(%q) = %v, want %v", p, got, want)
 		}
 	}
 }
@@ -32,17 +32,17 @@ func TestIsNewer(t *testing.T) {
 		{"0.2.2", "0.2.2-dev", false},
 	}
 	for _, tt := range tests {
-		if got := isNewer(tt.a, tt.b); got != tt.want {
-			t.Errorf("isNewer(%q, %q) = %v, want %v", tt.a, tt.b, got, tt.want)
+		if got := IsNewer(tt.a, tt.b); got != tt.want {
+			t.Errorf("IsNewer(%q, %q) = %v, want %v", tt.a, tt.b, got, tt.want)
 		}
 	}
 }
 
 func TestAssetName(t *testing.T) {
-	if got := assetName("darwin", "arm64"); got != "s2t-darwin-arm64" {
+	if got := AssetName("darwin", "arm64"); got != "s2t-darwin-arm64" {
 		t.Errorf("got %q", got)
 	}
-	if got := assetName("windows", "amd64"); got != "s2t-windows-amd64.exe" {
+	if got := AssetName("windows", "amd64"); got != "s2t-windows-amd64.exe" {
 		t.Errorf("got %q", got)
 	}
 }

@@ -1,41 +1,43 @@
-package main
+package cli
 
 import (
 	"reflect"
 	"testing"
+
+	"github.com/alialjaffer/s2t/internal/manifest"
 )
 
 func TestParseEnv(t *testing.T) {
 	tests := []struct {
 		name    string
 		input   string
-		want    DecodedData
+		want    manifest.DecodedData
 		wantErr bool
 	}{
 		{
 			name:  "one pair per line",
 			input: "username=admin\npassword=s3cret\n",
-			want:  DecodedData{"username": "admin", "password": "s3cret"},
+			want:  manifest.DecodedData{"username": "admin", "password": "s3cret"},
 		},
 		{
 			name:  "comma separated on one line",
 			input: "key1=val1,key2=val2",
-			want:  DecodedData{"key1": "val1", "key2": "val2"},
+			want:  manifest.DecodedData{"key1": "val1", "key2": "val2"},
 		},
 		{
 			name:  "only first equals splits, so values keep equals signs",
 			input: "conn=Server=db;User=admin",
-			want:  DecodedData{"conn": "Server=db;User=admin"},
+			want:  manifest.DecodedData{"conn": "Server=db;User=admin"},
 		},
 		{
 			name:  "blank lines and comments are skipped",
 			input: "\n# comment\n\nusername=admin\n",
-			want:  DecodedData{"username": "admin"},
+			want:  manifest.DecodedData{"username": "admin"},
 		},
 		{
 			name:  "value with spaces is preserved verbatim",
 			input: "greeting=hello world",
-			want:  DecodedData{"greeting": "hello world"},
+			want:  manifest.DecodedData{"greeting": "hello world"},
 		},
 		{
 			name:    "missing equals is malformed",
@@ -73,7 +75,7 @@ func TestParseEnvFileNoCommaSplit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parseEnvFile() error = %v", err)
 	}
-	want := DecodedData{"list": "a,b,c"}
+	want := manifest.DecodedData{"list": "a,b,c"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("parseEnvFile() = %v, want %v", got, want)
 	}
@@ -96,7 +98,7 @@ func TestParsePlainJSONFlatten(t *testing.T) {
 		t.Fatalf("parsePlainJSON() error = %v", err)
 	}
 
-	want := DecodedData{
+	want := manifest.DecodedData{
 		"ConnectionStrings__Default": "Server=db",
 		"Logging__LogLevel__Default": "Information",
 		"AllowedHosts":               "*",
@@ -118,7 +120,7 @@ func TestParsePlainYAMLFlatten(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parsePlainYAML() error = %v", err)
 	}
-	want := DecodedData{
+	want := manifest.DecodedData{
 		"ConnectionStrings__Default": "Server=db",
 		"Serilog__MinimumLevel":      "Info",
 	}
@@ -141,22 +143,22 @@ func TestParsePlaintextAutoDetect(t *testing.T) {
 	tests := []struct {
 		name  string
 		input string
-		want  DecodedData
+		want  manifest.DecodedData
 	}{
 		{
 			name:  "json",
 			input: `{"a":{"b":"c"}}`,
-			want:  DecodedData{"a__b": "c"},
+			want:  manifest.DecodedData{"a__b": "c"},
 		},
 		{
 			name:  "yaml",
 			input: "a:\n  b: c\n",
-			want:  DecodedData{"a__b": "c"},
+			want:  manifest.DecodedData{"a__b": "c"},
 		},
 		{
 			name:  "env",
 			input: "a=c,b=d",
-			want:  DecodedData{"a": "c", "b": "d"},
+			want:  manifest.DecodedData{"a": "c", "b": "d"},
 		},
 	}
 
@@ -180,12 +182,12 @@ func TestParsePlaintextEmptyFails(t *testing.T) {
 }
 
 func TestValidateKeys(t *testing.T) {
-	valid := DecodedData{"ConnectionStrings__Default": "x", "feature.flag": "on", "api-key": "v", "A_1": "v"}
+	valid := manifest.DecodedData{"ConnectionStrings__Default": "x", "feature.flag": "on", "api-key": "v", "A_1": "v"}
 	if err := validateKeys(valid); err != nil {
 		t.Errorf("validateKeys(valid) error = %v", err)
 	}
 
-	invalid := []DecodedData{
+	invalid := []manifest.DecodedData{
 		{"bad key": "v"},
 		{"bad/key": "v"},
 		{"": "v"},

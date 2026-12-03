@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bufio"
@@ -11,6 +11,9 @@ import (
 
 	"github.com/spf13/cobra"
 	"gopkg.in/yaml.v3"
+
+	"github.com/alialjaffer/s2t/internal/kube"
+	"github.com/alialjaffer/s2t/internal/manifest"
 )
 
 var (
@@ -54,21 +57,21 @@ func runEdit(cmd *cobra.Command, name string) error {
 		return fmt.Errorf("invalid -o %q for edit (want env, yaml, or json)", editOutput)
 	}
 
-	kind, name, err := resolveKind(kind, name, cmd.Flags().Changed("kind"))
+	kind, name, err := manifest.ResolveKind(kind, name, cmd.Flags().Changed("kind"))
 	if err != nil {
 		return err
 	}
 
-	namespace, err := defaultNamespace(editNamespace, editKubeconfig)
+	namespace, err := kube.DefaultNamespace(editNamespace, editKubeconfig)
 	if err != nil {
 		return err
 	}
 
-	raw, err := fetchResourceJSON(kind, namespace, name, editKubeconfig)
+	raw, err := kube.FetchResourceJSON(kind, namespace, name, editKubeconfig)
 	if err != nil {
 		return err
 	}
-	parser, err := parserFor("json", kind)
+	parser, err := manifest.ParserFor("json", kind)
 	if err != nil {
 		return err
 	}
@@ -76,7 +79,7 @@ func runEdit(cmd *cobra.Command, name string) error {
 	if err != nil {
 		return fmt.Errorf("parsing input: %w", err)
 	}
-	original := decode(os.Stderr, secretData)
+	original := manifest.Decode(os.Stderr, secretData)
 
 	for k, v := range original {
 		if !utf8.ValidString(v) {
@@ -113,7 +116,7 @@ func runEdit(cmd *cobra.Command, name string) error {
 		return fmt.Errorf("reading edited file: %w", err)
 	}
 
-	var edited DecodedData
+	var edited manifest.DecodedData
 	if editOutput == "env" {
 		edited, err = parseEnvFile(editedRaw)
 	} else {
@@ -142,7 +145,7 @@ func runEdit(cmd *cobra.Command, name string) error {
 		return nil
 	}
 
-	out, err := patchResource(kind, namespace, name, editKubeconfig, string(payload), false)
+	out, err := kube.PatchResource(kind, namespace, name, editKubeconfig, string(payload), false)
 	if err != nil {
 		return err
 	}
@@ -153,11 +156,11 @@ func runEdit(cmd *cobra.Command, name string) error {
 // renderEditable renders only the data map in the chosen human-editable
 // format. env cannot represent newlines, so it refuses rather than silently
 // truncating a value; yaml/json are the escape hatch.
-func renderEditable(format string, data DecodedData) ([]byte, error) {
+func renderEditable(format string, data manifest.DecodedData) ([]byte, error) {
 	switch format {
 	case "env":
 		var b strings.Builder
-		for _, k := range sortedKeys(data) {
+		for _, k := range manifest.SortedKeys(data) {
 			if strings.ContainsAny(data[k], "\n\r") {
 				return nil, fmt.Errorf("key %q contains a newline; re-run with -o yaml or -o json", k)
 			}
@@ -178,7 +181,7 @@ func renderEditable(format string, data DecodedData) ([]byte, error) {
 // a null in data, which JSON merge patch treats as a remove. ConfigMaps have
 // no stringData, so everything goes in data as plaintext. Unchanged keys are
 // omitted so the patch stays minimal.
-func changePatch(kind string, old, edited DecodedData) (map[string]any, bool) {
+func changePatch(kind string, old, edited manifest.DecodedData) (map[string]any, bool) {
 	added := map[string]any{}
 	for k, v := range edited {
 		if oldV, ok := old[k]; !ok || oldV != v {
@@ -198,7 +201,7 @@ func changePatch(kind string, old, edited DecodedData) (map[string]any, bool) {
 	}
 
 	patch := map[string]any{}
-	if kind == kindConfigMap {
+	if kind == manifest.KindConfigMap {
 		data := map[string]any{}
 		for k, v := range added {
 			data[k] = v

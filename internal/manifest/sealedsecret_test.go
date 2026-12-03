@@ -1,4 +1,4 @@
-package main
+package manifest
 
 import (
 	"crypto/rand"
@@ -93,7 +93,7 @@ func TestSealedSecretParser(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			raw := sealManifest(t, &key.PublicKey, tt.namespace, tt.secretName, tt.annotations, map[string]string{"password": "hunter2"})
-			t.Setenv(sealedSecretKeyEnvVar, writeKeyFile(t, key, tt.pkcs8))
+			t.Setenv(SealedSecretKeyEnvVar, writeKeyFile(t, key, tt.pkcs8))
 
 			data, err := (sealedSecretParser{}).Parse(raw)
 			if err != nil {
@@ -129,7 +129,7 @@ func TestSealedSecretParserWrongScope(t *testing.T) {
 		t.Fatalf("marshaling tampered fixture: %v", err)
 	}
 
-	t.Setenv(sealedSecretKeyEnvVar, writeKeyFile(t, key, false))
+	t.Setenv(SealedSecretKeyEnvVar, writeKeyFile(t, key, false))
 
 	if _, err := (sealedSecretParser{}).Parse(tampered); err == nil {
 		t.Fatal("Parse() succeeded despite namespace/label mismatch, want error")
@@ -137,7 +137,7 @@ func TestSealedSecretParserWrongScope(t *testing.T) {
 }
 
 func TestSealedSecretParserMissingEnvVar(t *testing.T) {
-	t.Setenv(sealedSecretKeyEnvVar, "")
+	t.Setenv(SealedSecretKeyEnvVar, "")
 
 	_, err := (sealedSecretParser{}).Parse([]byte("metadata:\n  name: x\nspec:\n  encryptedData: {}\n"))
 	if err == nil {
@@ -150,7 +150,7 @@ func TestSealedSecretParserMalformedPEM(t *testing.T) {
 	if err := os.WriteFile(path, []byte("not a pem file"), 0o600); err != nil {
 		t.Fatalf("writing malformed key file: %v", err)
 	}
-	t.Setenv(sealedSecretKeyEnvVar, path)
+	t.Setenv(SealedSecretKeyEnvVar, path)
 
 	_, err := (sealedSecretParser{}).Parse([]byte("metadata:\n  name: x\nspec:\n  encryptedData: {}\n"))
 	if err == nil {

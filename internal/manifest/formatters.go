@@ -1,4 +1,4 @@
-package main
+package manifest
 
 import (
 	"encoding/json"
@@ -16,7 +16,8 @@ type Formatter interface {
 	Format(out io.Writer, data DecodedData) error
 }
 
-func formatterFor(output, kind string) (Formatter, error) {
+// FormatterFor returns the Formatter for an output format and resource kind.
+func FormatterFor(output, kind string) (Formatter, error) {
 	switch output {
 	case "":
 		return plainFormatter{}, nil
@@ -39,7 +40,7 @@ func (plainFormatter) Format(out io.Writer, data DecodedData) error {
 	keyColor := color.New(color.FgBlue)
 	valueColor := color.New(color.FgGreen)
 
-	for _, k := range sortedKeys(data) {
+	for _, k := range SortedKeys(data) {
 		keyColor.Fprintf(out, "%s: ", k)
 		valueColor.Fprintf(out, "%s\n", data[k])
 	}
@@ -52,7 +53,7 @@ func (envFormatter) Format(out io.Writer, data DecodedData) error {
 	keyColor := color.New(color.FgBlue)
 	valueColor := color.New(color.FgGreen)
 
-	for _, k := range sortedKeys(data) {
+	for _, k := range SortedKeys(data) {
 		keyColor.Fprintf(out, "%s=", k)
 		valueColor.Fprintf(out, "%s\n", data[k])
 	}
@@ -67,7 +68,7 @@ func (envFormatter) Format(out io.Writer, data DecodedData) error {
 // the payload for `kubectl patch <kind> NAME --type merge -p '<output>'`.
 func patchPayload(kind string, data DecodedData) map[string]DecodedData {
 	key := "stringData"
-	if kind == kindConfigMap {
+	if kind == KindConfigMap {
 		key = "data"
 	}
 	return map[string]DecodedData{key: data}
