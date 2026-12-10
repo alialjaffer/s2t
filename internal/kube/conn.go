@@ -22,5 +22,8 @@ func (c Conn) Args() ([]string, error) {
 		}
 		args = append(args, "--kubeconfig", expanded)
 	}
+	if c.Context != "" {
+		args = append(args, "--context", c.Context)
+	}
 	return args, nil
 }

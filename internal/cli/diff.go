@@ -40,7 +40,7 @@ func init() {
 	diffCmd.Flags().StringVarP(&diffNamespace, "namespace", "n", "", "namespace for either argument that's a live resource rather than a file; overridden per-side by -A/-B; defaults to the kubeconfig's current context")
 	diffCmd.Flags().StringVarP(&namespaceA, "namespace-a", "A", "", "namespace for the first argument, if it's a live resource (overrides --namespace)")
 	diffCmd.Flags().StringVarP(&namespaceB, "namespace-b", "B", "", "namespace for the second argument, if it's a live resource (overrides --namespace)")
-	addConnFlags(diffCmd.Flags(), &diffConn)
+	addConnFlags(diffCmd, diffCmd.Flags(), &diffConn)
 }
 
 func runDiff(srcA, srcB, format, kind string, showValues bool, namespace, namespaceA, namespaceB string, conn kube.Conn) error {

@@ -154,3 +154,22 @@ func KubectlResourceNames(kind, namespace string, conn Conn) []string {
 	}
 	return names
 }
+
+// ContextNames lists the kubeconfig's context names for shell completion,
+// degrading to an empty list on any failure like KubectlResourceNames.
+func ContextNames(conn Conn) []string {
+	kcArgs, err := conn.Args()
+	if err != nil {
+		return nil
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), completionTimeout)
+	defer cancel()
+
+	args := append(kcArgs, "config", "get-contexts", "-o", "name")
+	out, err := exec.CommandContext(ctx, "kubectl", args...).Output()
+	if err != nil {
+		return nil
+	}
+	return strings.Fields(string(out))
+}

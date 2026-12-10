@@ -81,3 +81,19 @@ func TestFetchResourceJSONArgsOmitKubeconfigWhenUnset(t *testing.T) {
 		t.Errorf("args = %#v, want %#v", args, want)
 	}
 }
+
+func TestConnArgsContext(t *testing.T) {
+	got, err := Conn{Kubeconfig: "/etc/kube/config", Context: "prod"}.Args()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"--kubeconfig", "/etc/kube/config", "--context", "prod"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Args() = %#v, want %#v", got, want)
+	}
+
+	got, _ = Conn{Context: "prod"}.Args()
+	if want := []string{"--context", "prod"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Args() = %#v, want %#v", got, want)
+	}
+}

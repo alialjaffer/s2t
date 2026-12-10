@@ -44,6 +44,7 @@ If you give no name, no `-f`, and stdin is a terminal, `s2t` prints the usage an
 | `-k`, `--kind` | string | `secret` | Resource kind: `secret` or `configmap`. |
 | `-n`, `--namespace` | string | current context | Namespace of the live resource. |
 | `--kubeconfig` | string | `$KUBECONFIG`, then `~/.kube/config` | Path to a kubeconfig file. A leading `~` is expanded. |
+| `--context` | string | current-context | Kubeconfig context to use, like `kubectl --context`. |
 | `--name` | string | none | Same as the `name` argument. |
 | `--only` | string | all keys | Comma-separated list of keys to print. |
 | `-o`, `--output` | string | plain | Output format: plain (empty), `env`, `json`, `jsonc`, or `yaml`. |

@@ -45,7 +45,7 @@ Nothing is written to the cluster until you confirm at the prompt.`,
 func init() {
 	flags := editCmd.Flags()
 	flags.StringVarP(&editNamespace, "namespace", "n", "", "kubernetes namespace of the resource (defaults to the kubeconfig's current context)")
-	addConnFlags(flags, &editConn)
+	addConnFlags(editCmd, flags, &editConn)
 	flags.StringVarP(&editOutput, "output", "o", "env", "edit format: env (KEY=value), yaml, or json")
 	editCmd.RegisterFlagCompletionFunc("namespace", namespaceCompleter(&editConn))
 }

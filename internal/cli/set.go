@@ -60,7 +60,7 @@ appsettings files map straight onto secret keys.`,
 func init() {
 	flags := setCmd.Flags()
 	flags.StringVarP(&setNamespace, "namespace", "n", "", "kubernetes namespace of the target resource (defaults to the kubeconfig's current context)")
-	addConnFlags(flags, &setConn)
+	addConnFlags(setCmd, flags, &setConn)
 	flags.StringVarP(&setFile, "file", "f", "", "path to a file containing plaintext key/value data; omit to read from stdin")
 	flags.StringVarP(&setOutput, "output", "o", "jsonc", "patch payload format: jsonc (compact), json, or yaml")
 	flags.BoolVarP(&setApply, "apply", "", false, "apply the merge patch to the cluster with kubectl patch (default: print the patch only)")
