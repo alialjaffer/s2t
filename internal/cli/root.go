@@ -14,16 +14,16 @@ import (
 )
 
 var (
-	version    string
-	file       string
-	format     string
-	namespace  string
-	name       string
-	only       string
-	output     string
-	kubeconfig string
-	kind       string
-	mask       bool
+	version   string
+	file      string
+	format    string
+	namespace string
+	name      string
+	only      string
+	output    string
+	conn      kube.Conn
+	kind      string
+	mask      bool
 )
 
 var rootCmd = &cobra.Command{
@@ -68,7 +68,7 @@ var rootCmd = &cobra.Command{
 			resolvedName = args[0]
 		}
 
-		return run(cmd, file, format, resolvedKind, namespace, resolvedName, only, output, kubeconfig, mask)
+		return run(cmd, file, format, resolvedKind, namespace, resolvedName, only, output, conn, mask)
 	},
 	ValidArgsFunction: completeRootArgs,
 }
@@ -79,7 +79,7 @@ func init() {
 	persistent.StringVarP(&kind, "kind", "k", manifest.KindSecret, "resource kind: secret or configmap")
 
 	flags := rootCmd.Flags()
-	flags.StringVarP(&kubeconfig, "kubeconfig", "", "", "path to the kubeconfig file to use; if omitted, kubectl resolves it itself from $KUBECONFIG (colon-separated paths are merged) or falls back to ~/.kube/config")
+	addConnFlags(flags, &conn)
 	flags.StringVarP(&file, "file", "f", "", "path to a file containing secret data; omit to read from stdin")
 	flags.StringVarP(&namespace, "namespace", "n", "", "kubernetes namespace (used when fetching a resource by name; defaults to the kubeconfig's current context if omitted)")
 	flags.StringVarP(&name, "name", "", "", "name of the resource to fetch live via kubectl (same as passing it as the first positional argument); either a plain name (uses --kind) or kind/name, e.g. secret/my-secret, configmap/my-cm, or cm/my-cm")
@@ -108,7 +108,7 @@ func Execute(v string) error {
 	return rootCmd.Execute()
 }
 
-func run(cmd *cobra.Command, file, format, kind, namespace, name, only, output, kubeconfig string, mask bool) error {
+func run(cmd *cobra.Command, file, format, kind, namespace, name, only, output string, conn kube.Conn, mask bool) error {
 	if mask && (output == "json" || output == "jsonc" || output == "yaml") {
 		return fmt.Errorf("--mask cannot be combined with -o json/jsonc/yaml: these produce a kubectl-patch-ready payload, and a masked value would silently overwrite the real secret with the literal string %q if applied", manifest.MaskPlaceholder)
 	}
@@ -124,11 +124,11 @@ func run(cmd *cobra.Command, file, format, kind, namespace, name, only, output, 
 		if err != nil {
 			return err
 		}
-		namespace, err = kube.DefaultNamespace(namespace, kubeconfig)
+		namespace, err = kube.DefaultNamespace(namespace, conn)
 		if err != nil {
 			return err
 		}
-		raw, err = kube.FetchResourceJSON(kind, namespace, name, kubeconfig)
+		raw, err = kube.FetchResourceJSON(kind, namespace, name, conn)
 		format = "json" // kubectl -o json always produces JSON, so we force the parser choice
 	case file != "":
 		raw, err = os.ReadFile(file)

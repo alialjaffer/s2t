@@ -7,13 +7,13 @@ import (
 	"testing"
 )
 
-// TestKubeconfigArgs pins the behavior the KUBECONFIG-vs---kubeconfig fix
+// TestConnArgsKubeconfig pins the behavior the KUBECONFIG-vs---kubeconfig fix
 // depends on: an empty kubeconfig (no explicit --kubeconfig override) must
 // produce no arguments at all, so the kubectl subprocess inherits KUBECONFIG
 // from the environment and merges any colon-separated paths itself, rather
 // than being handed a raw multi-path string via --kubeconfig, which kubectl
 // treats as a single (nonexistent) file and fails on.
-func TestKubeconfigArgs(t *testing.T) {
+func TestConnArgsKubeconfig(t *testing.T) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		t.Fatalf("os.UserHomeDir() failed: %v", err)
@@ -48,12 +48,12 @@ func TestKubeconfigArgs(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := kubeconfigArgs(tt.kubeconfig)
+			got, err := Conn{Kubeconfig: tt.kubeconfig}.Args()
 			if err != nil {
-				t.Fatalf("kubeconfigArgs(%q) returned error: %v", tt.kubeconfig, err)
+				t.Fatalf("Conn.Args() for %q returned error: %v", tt.kubeconfig, err)
 			}
 			if !reflect.DeepEqual(got, tt.want) {
-				t.Errorf("kubeconfigArgs(%q) = %#v, want %#v", tt.kubeconfig, got, tt.want)
+				t.Errorf("Conn.Args() for %q = %#v, want %#v", tt.kubeconfig, got, tt.want)
 			}
 		})
 	}
@@ -64,9 +64,9 @@ func TestKubeconfigArgs(t *testing.T) {
 // with an empty value, which would override a KUBECONFIG the subprocess
 // would otherwise inherit from the environment.
 func TestFetchResourceJSONArgsOmitKubeconfigWhenUnset(t *testing.T) {
-	kcArgs, err := kubeconfigArgs("")
+	kcArgs, err := Conn{}.Args()
 	if err != nil {
-		t.Fatalf("kubeconfigArgs(\"\") returned error: %v", err)
+		t.Fatalf("Conn{}.Args() returned error: %v", err)
 	}
 	args := append(kcArgs, "get", "secret", "my-secret", "-n", "default", "-o", "json")
 

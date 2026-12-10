@@ -17,9 +17,9 @@ import (
 )
 
 var (
-	editNamespace  string
-	editKubeconfig string
-	editOutput     string
+	editNamespace string
+	editConn      kube.Conn
+	editOutput    string
 )
 
 var editCmd = &cobra.Command{
@@ -34,7 +34,7 @@ Nothing is written to the cluster until you confirm at the prompt.`,
 	Example: `  s2t edit db-creds -n prod
   s2t edit cm/app-config -n prod -o yaml`,
 	Args:              cobra.ExactArgs(1),
-	ValidArgsFunction: firstArgNameCompleter(&editNamespace, &editKubeconfig),
+	ValidArgsFunction: firstArgNameCompleter(&editNamespace, &editConn),
 	SilenceUsage:      true,
 	SilenceErrors:     true,
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -45,9 +45,9 @@ Nothing is written to the cluster until you confirm at the prompt.`,
 func init() {
 	flags := editCmd.Flags()
 	flags.StringVarP(&editNamespace, "namespace", "n", "", "kubernetes namespace of the resource (defaults to the kubeconfig's current context)")
-	flags.StringVarP(&editKubeconfig, "kubeconfig", "", "", "path to the kubeconfig file to use; if omitted, kubectl resolves it itself from $KUBECONFIG or ~/.kube/config")
+	addConnFlags(flags, &editConn)
 	flags.StringVarP(&editOutput, "output", "o", "env", "edit format: env (KEY=value), yaml, or json")
-	editCmd.RegisterFlagCompletionFunc("namespace", namespaceCompleter(&editKubeconfig))
+	editCmd.RegisterFlagCompletionFunc("namespace", namespaceCompleter(&editConn))
 }
 
 func runEdit(cmd *cobra.Command, name string) error {
@@ -62,12 +62,12 @@ func runEdit(cmd *cobra.Command, name string) error {
 		return err
 	}
 
-	namespace, err := kube.DefaultNamespace(editNamespace, editKubeconfig)
+	namespace, err := kube.DefaultNamespace(editNamespace, editConn)
 	if err != nil {
 		return err
 	}
 
-	raw, err := kube.FetchResourceJSON(kind, namespace, name, editKubeconfig)
+	raw, err := kube.FetchResourceJSON(kind, namespace, name, editConn)
 	if err != nil {
 		return err
 	}
@@ -145,7 +145,7 @@ func runEdit(cmd *cobra.Command, name string) error {
 		return nil
 	}
 
-	out, err := kube.PatchResource(kind, namespace, name, editKubeconfig, string(payload), false)
+	out, err := kube.PatchResource(kind, namespace, name, editConn, string(payload), false)
 	if err != nil {
 		return err
 	}

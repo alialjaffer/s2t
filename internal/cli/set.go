@@ -19,13 +19,13 @@ import (
 )
 
 var (
-	setNamespace  string
-	setKubeconfig string
-	setFile       string
-	setOutput     string
-	setApply      bool
-	setDryRun     bool
-	setSeparator  string
+	setNamespace string
+	setConn      kube.Conn
+	setFile      string
+	setOutput    string
+	setApply     bool
+	setDryRun    bool
+	setSeparator string
 )
 
 // defaultSeparator is the dotnet configuration nesting separator: a nested
@@ -49,7 +49,7 @@ appsettings files map straight onto secret keys.`,
   s2t set db-creds -n prod < values.env           # prints a merge patch to stdout
   s2t set cm/app-config -n prod feature.flag=on --apply --dry-run`,
 	Args:              cobra.MinimumNArgs(1),
-	ValidArgsFunction: firstArgNameCompleter(&setNamespace, &setKubeconfig),
+	ValidArgsFunction: firstArgNameCompleter(&setNamespace, &setConn),
 	SilenceUsage:      true,
 	SilenceErrors:     true,
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -60,12 +60,12 @@ appsettings files map straight onto secret keys.`,
 func init() {
 	flags := setCmd.Flags()
 	flags.StringVarP(&setNamespace, "namespace", "n", "", "kubernetes namespace of the target resource (defaults to the kubeconfig's current context)")
-	flags.StringVarP(&setKubeconfig, "kubeconfig", "", "", "path to the kubeconfig file to use; if omitted, kubectl resolves it itself from $KUBECONFIG or ~/.kube/config")
+	addConnFlags(flags, &setConn)
 	flags.StringVarP(&setFile, "file", "f", "", "path to a file containing plaintext key/value data; omit to read from stdin")
 	flags.StringVarP(&setOutput, "output", "o", "jsonc", "patch payload format: jsonc (compact), json, or yaml")
 	flags.BoolVarP(&setApply, "apply", "", false, "apply the merge patch to the cluster with kubectl patch (default: print the patch only)")
 	flags.BoolVarP(&setDryRun, "dry-run", "", false, "with --apply, validate server-side using kubectl --dry-run=server without writing")
-	setCmd.RegisterFlagCompletionFunc("namespace", namespaceCompleter(&setKubeconfig))
+	setCmd.RegisterFlagCompletionFunc("namespace", namespaceCompleter(&setConn))
 	flags.StringVarP(&setSeparator, "separator", "", defaultSeparator, "separator used to flatten nested JSON/YAML keys")
 }
 
@@ -150,13 +150,13 @@ func runSet(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	setNamespace, err = kube.DefaultNamespace(setNamespace, setKubeconfig)
+	setNamespace, err = kube.DefaultNamespace(setNamespace, setConn)
 	if err != nil {
 		return err
 	}
 
 	fmt.Fprintf(os.Stderr, "applying merge patch to %s/%s in namespace %s\n", kind, name, setNamespace)
-	out, err := kube.PatchResource(kind, setNamespace, name, setKubeconfig, payload, setDryRun)
+	out, err := kube.PatchResource(kind, setNamespace, name, setConn, payload, setDryRun)
 	if err != nil {
 		return err
 	}

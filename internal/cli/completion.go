@@ -11,11 +11,11 @@ import (
 
 // completeNamespaces offers real namespace names, fetched live via kubectl,
 // for shell completion of --namespace/-n.
-var completeNamespaces = namespaceCompleter(&kubeconfig)
+var completeNamespaces = namespaceCompleter(&conn)
 
 // namespaceCompleter completes namespaces using the kubeconfig held in *kc,
 // so subcommands with their own --kubeconfig variable can reuse it.
-func namespaceCompleter(kc *string) func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
+func namespaceCompleter(kc *kube.Conn) func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
 	return func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 		return matchPrefix(kube.KubectlResourceNames("namespace", "", *kc), toComplete), cobra.ShellCompDirectiveNoFileComp
 	}
@@ -26,11 +26,11 @@ func namespaceCompleter(kc *string) func(*cobra.Command, []string, string) ([]st
 // within the namespace already typed on the command line, falling back to
 // the kubeconfig's current-context namespace (matching kubectl's own
 // resolution) when --namespace isn't typed yet.
-var completeResourceNames = nameCompleter(&namespace, &kubeconfig)
+var completeResourceNames = nameCompleter(&namespace, &conn)
 
 // nameCompleter completes resource names using the namespace and kubeconfig
 // held in *nsFlag and *kc.
-func nameCompleter(nsFlag, kc *string) func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
+func nameCompleter(nsFlag *string, kc *kube.Conn) func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
 	return func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 		return completeNames(*nsFlag, *kc, toComplete)
 	}
@@ -38,7 +38,7 @@ func nameCompleter(nsFlag, kc *string) func(*cobra.Command, []string, string) ([
 
 // firstArgNameCompleter is nameCompleter for commands whose later arguments
 // are not resource names (set's key=value pairs, edit's single argument).
-func firstArgNameCompleter(nsFlag, kc *string) func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
+func firstArgNameCompleter(nsFlag *string, kc *kube.Conn) func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
 	complete := nameCompleter(nsFlag, kc)
 	return func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 		if len(args) > 0 {
@@ -48,13 +48,13 @@ func firstArgNameCompleter(nsFlag, kc *string) func(*cobra.Command, []string, st
 	}
 }
 
-func completeNames(namespace, kubeconfig, toComplete string) ([]string, cobra.ShellCompDirective) {
+func completeNames(namespace string, conn kube.Conn, toComplete string) ([]string, cobra.ShellCompDirective) {
 	ns := namespace
 	if ns == "" {
 		if toComplete == "" {
 			return nil, cobra.ShellCompDirectiveNoFileComp
 		}
-		ns = kube.KubectlCurrentNamespace(kubeconfig)
+		ns = kube.KubectlCurrentNamespace(conn)
 	}
 	if ns == "" {
 		return nil, cobra.ShellCompDirectiveNoFileComp
@@ -67,7 +67,7 @@ func completeNames(namespace, kubeconfig, toComplete string) ([]string, cobra.Sh
 		}
 	}
 
-	matched := matchPrefix(kube.KubectlResourceNames(k, ns, kubeconfig), rest)
+	matched := matchPrefix(kube.KubectlResourceNames(k, ns, conn), rest)
 	if prefix == "" {
 		return matched, cobra.ShellCompDirectiveNoFileComp
 	}
@@ -92,12 +92,12 @@ func completeRootArgs(cmd *cobra.Command, args []string, toComplete string) ([]s
 		}
 		ns := namespace
 		if ns == "" {
-			ns = kube.KubectlCurrentNamespace(kubeconfig)
+			ns = kube.KubectlCurrentNamespace(conn)
 		}
 		if ns == "" {
 			return nil, cobra.ShellCompDirectiveNoFileComp
 		}
-		return matchPrefix(kube.KubectlResourceNames(k, ns, kubeconfig), toComplete), cobra.ShellCompDirectiveNoFileComp
+		return matchPrefix(kube.KubectlResourceNames(k, ns, conn), toComplete), cobra.ShellCompDirectiveNoFileComp
 	}
 	return completeResourceNames(cmd, args, toComplete)
 }

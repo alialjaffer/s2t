@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/alialjaffer/s2t/internal/kube"
 	"github.com/alialjaffer/s2t/internal/manifest"
 )
 
@@ -74,7 +75,7 @@ func TestRunDiff(t *testing.T) {
 
 	errCh := make(chan error, 1)
 	go func() {
-		err := runDiff(pathA, pathB, "yaml", manifest.KindSecret, true, "", "", "", "")
+		err := runDiff(pathA, pathB, "yaml", manifest.KindSecret, true, "", "", "", kube.Conn{})
 		w.Close()
 		errCh <- err
 	}()
@@ -120,7 +121,7 @@ func TestIsFile(t *testing.T) {
 // error should come from the (mocked-out-by-absence) kubectl call, not from
 // os.ReadFile.
 func TestDecodeSourceDispatchesToLiveFetch(t *testing.T) {
-	_, err := decodeSource("does-not-exist-on-disk", "any", manifest.KindSecret, "default", "")
+	_, err := decodeSource("does-not-exist-on-disk", "any", manifest.KindSecret, "default", kube.Conn{})
 	if err == nil {
 		t.Fatal("decodeSource() error = nil, want an error (no live cluster in test env)")
 	}
