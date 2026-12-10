@@ -7,8 +7,6 @@ import (
 	"os/exec"
 	"strings"
 	"time"
-
-	"github.com/alialjaffer/s2t/internal/paths"
 )
 
 // completionTimeout bounds how long a shell-completion kubectl call may run.
@@ -19,10 +17,10 @@ const completionTimeout = 2 * time.Second
 // ConfigMap as JSON. kubectl's JSON output has the same data/binaryData
 // shape as a raw manifest file, so jsonParser handles both without any
 // extra code.
-func FetchResourceJSON(kind, namespace, name, kubeconfig string) ([]byte, error) {
-	kcArgs, err := kubeconfigArgs(kubeconfig)
+func FetchResourceJSON(kind, namespace, name string, conn Conn) ([]byte, error) {
+	kcArgs, err := conn.Args()
 	if err != nil {
-		return nil, fmt.Errorf("resolving --kubeconfig: %w", err)
+		return nil, fmt.Errorf("resolving connection flags: %w", err)
 	}
 
 	args := append(kcArgs, "get", kind, name, "-n", namespace, "-o", "json")
@@ -43,10 +41,10 @@ func FetchResourceJSON(kind, namespace, name, kubeconfig string) ([]byte, error)
 // interpreted), so values containing quotes or spaces are safe. dryRun adds
 // kubectl's server-side dry run, which validates the patch (RBAC, schema,
 // admission) without persisting it.
-func PatchResource(kind, namespace, name, kubeconfig, payload string, dryRun bool) ([]byte, error) {
-	kcArgs, err := kubeconfigArgs(kubeconfig)
+func PatchResource(kind, namespace, name string, conn Conn, payload string, dryRun bool) ([]byte, error) {
+	kcArgs, err := conn.Args()
 	if err != nil {
-		return nil, fmt.Errorf("resolving --kubeconfig: %w", err)
+		return nil, fmt.Errorf("resolving connection flags: %w", err)
 	}
 
 	args := append(kcArgs, "patch", kind, name, "-n", namespace, "--type", "merge", "-p", payload)
@@ -65,8 +63,8 @@ func PatchResource(kind, namespace, name, kubeconfig, payload string, dryRun boo
 // currentNamespace asks kubectl for the current kubeconfig context's default
 // namespace, falling back to "default" if the context doesn't set one -
 // mirroring kubectl's own resolution when -n/--namespace is omitted.
-func currentNamespace(ctx context.Context, kubeconfig string) (string, error) {
-	kcArgs, err := kubeconfigArgs(kubeconfig)
+func currentNamespace(ctx context.Context, conn Conn) (string, error) {
+	kcArgs, err := conn.Args()
 	if err != nil {
 		return "", err
 	}
@@ -87,8 +85,8 @@ func currentNamespace(ctx context.Context, kubeconfig string) (string, error) {
 // ResolveNamespace is the runtime entry point for currentNamespace: no
 // artificial timeout (an actual fetch should behave like a normal kubectl
 // invocation), and failures are surfaced as a real error.
-func ResolveNamespace(kubeconfig string) (string, error) {
-	ns, err := currentNamespace(context.Background(), kubeconfig)
+func ResolveNamespace(conn Conn) (string, error) {
+	ns, err := currentNamespace(context.Background(), conn)
 	if err != nil {
 		return "", fmt.Errorf("determining current namespace: %w", err)
 	}
@@ -98,11 +96,11 @@ func ResolveNamespace(kubeconfig string) (string, error) {
 // DefaultNamespace returns ns unchanged when set, otherwise resolves the
 // kubeconfig's current-context namespace, mirroring what kubectl does when
 // -n/--namespace is omitted.
-func DefaultNamespace(ns, kubeconfig string) (string, error) {
+func DefaultNamespace(ns string, conn Conn) (string, error) {
 	if ns != "" {
 		return ns, nil
 	}
-	ns, err := ResolveNamespace(kubeconfig)
+	ns, err := ResolveNamespace(conn)
 	if err != nil {
 		return "", fmt.Errorf("resolving current namespace: %w", err)
 	}
@@ -112,11 +110,11 @@ func DefaultNamespace(ns, kubeconfig string) (string, error) {
 // KubectlCurrentNamespace is the completion entry point for currentNamespace:
 // bounded by completionTimeout, and any failure degrades to "" (no
 // completions) rather than an error, consistent with KubectlResourceNames.
-func KubectlCurrentNamespace(kubeconfig string) string {
+func KubectlCurrentNamespace(conn Conn) string {
 	ctx, cancel := context.WithTimeout(context.Background(), completionTimeout)
 	defer cancel()
 
-	ns, err := currentNamespace(ctx, kubeconfig)
+	ns, err := currentNamespace(ctx, conn)
 	if err != nil {
 		return ""
 	}
@@ -128,8 +126,8 @@ func KubectlCurrentNamespace(kubeconfig string) string {
 // missing, no cluster reachable, timeout - returns an empty list rather than
 // an error, since tab completion should degrade silently, never crash or hang
 // the user's shell.
-func KubectlResourceNames(kind, namespace, kubeconfig string) []string {
-	kcArgs, err := kubeconfigArgs(kubeconfig)
+func KubectlResourceNames(kind, namespace string, conn Conn) []string {
+	kcArgs, err := conn.Args()
 	if err != nil {
 		return nil
 	}
@@ -157,20 +155,21 @@ func KubectlResourceNames(kind, namespace, kubeconfig string) []string {
 	return names
 }
 
-// kubeconfigArgs builds the "--kubeconfig <path>" argument pair for an
-// explicit override, or returns nil if there isn't one. Deliberately omitting
-// --kubeconfig (rather than forwarding $KUBECONFIG's raw value into it) lets
-// the kubectl subprocess inherit KUBECONFIG from the environment and resolve
-// it itself - which matters because --kubeconfig only ever accepts a single
-// path, while $KUBECONFIG may be a list of colon-separated paths that kubectl
-// merges; passing that list through --kubeconfig would just fail.
-func kubeconfigArgs(kubeconfig string) ([]string, error) {
-	if kubeconfig == "" {
-		return nil, nil
-	}
-	expanded, err := paths.ExpandHome(kubeconfig)
+// ContextNames lists the kubeconfig's context names for shell completion,
+// degrading to an empty list on any failure like KubectlResourceNames.
+func ContextNames(conn Conn) []string {
+	kcArgs, err := conn.Args()
 	if err != nil {
-		return nil, err
+		return nil
 	}
-	return []string{"--kubeconfig", expanded}, nil
+
+	ctx, cancel := context.WithTimeout(context.Background(), completionTimeout)
+	defer cancel()
+
+	args := append(kcArgs, "config", "get-contexts", "-o", "name")
+	out, err := exec.CommandContext(ctx, "kubectl", args...).Output()
+	if err != nil {
+		return nil
+	}
+	return strings.Fields(string(out))
 }

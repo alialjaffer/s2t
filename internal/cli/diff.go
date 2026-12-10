@@ -13,11 +13,11 @@ import (
 )
 
 var (
-	showValues     bool
-	diffNamespace  string
-	namespaceA     string
-	namespaceB     string
-	diffKubeconfig string
+	showValues    bool
+	diffNamespace string
+	namespaceA    string
+	namespaceB    string
+	diffConn      kube.Conn
 )
 
 var diffCmd = &cobra.Command{
@@ -31,7 +31,7 @@ var diffCmd = &cobra.Command{
 	SilenceUsage:  true,
 	SilenceErrors: true,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		return runDiff(args[0], args[1], format, kind, showValues, diffNamespace, namespaceA, namespaceB, diffKubeconfig)
+		return runDiff(args[0], args[1], format, kind, showValues, diffNamespace, namespaceA, namespaceB, diffConn)
 	},
 }
 
@@ -40,15 +40,15 @@ func init() {
 	diffCmd.Flags().StringVarP(&diffNamespace, "namespace", "n", "", "namespace for either argument that's a live resource rather than a file; overridden per-side by -A/-B; defaults to the kubeconfig's current context")
 	diffCmd.Flags().StringVarP(&namespaceA, "namespace-a", "A", "", "namespace for the first argument, if it's a live resource (overrides --namespace)")
 	diffCmd.Flags().StringVarP(&namespaceB, "namespace-b", "B", "", "namespace for the second argument, if it's a live resource (overrides --namespace)")
-	diffCmd.Flags().StringVarP(&diffKubeconfig, "kubeconfig", "", "", "path to the kubeconfig file to use for live resources; if omitted, kubectl resolves it itself from $KUBECONFIG or ~/.kube/config")
+	addConnFlags(diffCmd, diffCmd.Flags(), &diffConn)
 }
 
-func runDiff(srcA, srcB, format, kind string, showValues bool, namespace, namespaceA, namespaceB, kubeconfig string) error {
-	a, err := decodeSource(srcA, format, kind, firstNonEmpty(namespaceA, namespace), kubeconfig)
+func runDiff(srcA, srcB, format, kind string, showValues bool, namespace, namespaceA, namespaceB string, conn kube.Conn) error {
+	a, err := decodeSource(srcA, format, kind, firstNonEmpty(namespaceA, namespace), conn)
 	if err != nil {
 		return fmt.Errorf("reading %s: %w", srcA, err)
 	}
-	b, err := decodeSource(srcB, format, kind, firstNonEmpty(namespaceB, namespace), kubeconfig)
+	b, err := decodeSource(srcB, format, kind, firstNonEmpty(namespaceB, namespace), conn)
 	if err != nil {
 		return fmt.Errorf("reading %s: %w", srcB, err)
 	}
@@ -113,11 +113,11 @@ func decodeFile(path, format, kind string) (manifest.DecodedData, error) {
 // otherwise - the same file-vs-name distinction the root command makes via
 // -f vs a positional name, but inferred here since diff's positional
 // arguments serve double duty.
-func decodeSource(src, format, kind, namespace, kubeconfig string) (manifest.DecodedData, error) {
+func decodeSource(src, format, kind, namespace string, conn kube.Conn) (manifest.DecodedData, error) {
 	if isFile(src) {
 		return decodeFile(src, format, kind)
 	}
-	return decodeLive(src, kind, namespace, kubeconfig)
+	return decodeLive(src, kind, namespace, conn)
 }
 
 // isFile reports whether path names an existing regular file (not a
@@ -134,18 +134,18 @@ func isFile(path string) bool {
 // show. name may carry a "kind/name" prefix (e.g. "cm/app-config"), which
 // overrides kind for this source only, matching the root command's own
 // kind/name positional syntax.
-func decodeLive(name, kind, namespace, kubeconfig string) (manifest.DecodedData, error) {
+func decodeLive(name, kind, namespace string, conn kube.Conn) (manifest.DecodedData, error) {
 	kind, name, err := manifest.ResolveKind(kind, name, false)
 	if err != nil {
 		return nil, err
 	}
 
-	namespace, err = kube.DefaultNamespace(namespace, kubeconfig)
+	namespace, err = kube.DefaultNamespace(namespace, conn)
 	if err != nil {
 		return nil, err
 	}
 
-	raw, err := kube.FetchResourceJSON(kind, namespace, name, kubeconfig)
+	raw, err := kube.FetchResourceJSON(kind, namespace, name, conn)
 	if err != nil {
 		return nil, err
 	}

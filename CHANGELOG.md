@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `--context` selects the kubeconfig context for live fetches and patches, like
+  `kubectl --context`. It also applies to default-namespace lookup and shell completion.
+
 ## [0.3.0] - 2026-12-03
 
 ### Added

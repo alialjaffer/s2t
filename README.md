@@ -132,6 +132,7 @@ $ s2t argocd-initial-admin-secret -n argocd -ojsonc # print as compact json (sin
 | `--name`            | Same as the positional `[name]` argument; useful if you'd rather be explicit or the name collides with a subcommand (e.g. `diff`, `set`, `edit`)               | -                                                       |
 | `-n`, `--namespace` | Kubernetes namespace (used when fetching a resource by name)                                                                                    | defaults to the kubeconfig's current context if omitted |
 | `--kubeconfig`      | Path to the kubeconfig file to use                                                                                                              | `~/.kube/config`                                        |
+| `--context` | Kubeconfig context to use, like `kubectl --context` | current-context |
 | `--only`            | Comma-separated list of keys to print                                                                                                           | -                                                       |
 | `-o`, `--output`    | Output format: empty (plain), `env`, `json`, `jsonc`, or `yaml` (json/jsonc/yaml produce a patch-ready manifest; jsonc is compact)              | empty                                                   |
 | `--mask`            | Replace every value with a fixed-length placeholder; cannot be combined with `-o json`/`jsonc`/`yaml`                                           | `false`                                                 |
@@ -312,6 +313,7 @@ separate pairs, use JSON/YAML input for a value that itself contains a comma.
 | `--dry-run`       | With `--apply`, validate with `kubectl --dry-run=server` without writing                | `false` |
 | `--separator`     | Separator used to flatten nested JSON/YAML keys                                         | `__`    |
 | `--kubeconfig`    | Path to the kubeconfig file to use                                                      | same resolution as the root command |
+| `--context` | Kubeconfig context to use, like `kubectl --context` | current-context |
 
 ### Editing a live secret with `s2t edit`
 
@@ -389,6 +391,7 @@ s2t diff staging.yaml db-creds -n prod                  # a file against a live 
 | `-A`, `--namespace-a`| Namespace for the first argument, if it's a live resource; overrides `--namespace`                 | -                                          |
 | `-B`, `--namespace-b`| Namespace for the second argument, if it's a live resource; overrides `--namespace`                 | -                                          |
 | `--kubeconfig`       | Path to the kubeconfig file to use for live resources                                               | same resolution as the root command       |
+| `--context` | Kubeconfig context to use, like `kubectl --context` | current-context |
 
 A live argument accepts `kind/name` (e.g. `cm/app-config`) to override `--kind` for that side only, matching the root command's own positional syntax.
 

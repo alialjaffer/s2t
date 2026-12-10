@@ -53,6 +53,7 @@ The value may hold arguments, for example `code --wait`.
 |---|---|---|---|
 | `-n`, `--namespace` | string | current context | Namespace of the resource. |
 | `--kubeconfig` | string | `$KUBECONFIG`, then `~/.kube/config` | Path to a kubeconfig file. |
+| `--context` | string | current-context | Kubeconfig context to use. |
 | `-o`, `--output` | string | `env` | Format of the file in the editor: `env`, `yaml`, or `json`. |
 | `-h`, `--help` | bool | `false` | Print the help text. |
 

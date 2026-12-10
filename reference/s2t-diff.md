@@ -52,6 +52,7 @@ A `kind/` prefix sets the kind for that argument only.
 | `-A`, `--namespace-a` | string | none | Namespace for the first argument. Overrides `-n`. |
 | `-B`, `--namespace-b` | string | none | Namespace for the second argument. Overrides `-n`. |
 | `--kubeconfig` | string | `$KUBECONFIG`, then `~/.kube/config` | Path to a kubeconfig file. |
+| `--context` | string | current-context | Kubeconfig context to use. |
 | `-h`, `--help` | bool | `false` | Print the help text. |
 
 ### Inherited flags

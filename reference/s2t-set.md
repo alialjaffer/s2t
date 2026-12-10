@@ -60,6 +60,7 @@ A value in an argument cannot contain a comma. Put such values in a file.
 | `-f`, `--file` | string | stdin | Path to a plaintext JSON, YAML, or env file. |
 | `-n`, `--namespace` | string | current context | Namespace of the resource. |
 | `--kubeconfig` | string | `$KUBECONFIG`, then `~/.kube/config` | Path to a kubeconfig file. |
+| `--context` | string | current-context | Kubeconfig context to use. |
 | `-o`, `--output` | string | `jsonc` | Patch format: `jsonc`, `json`, or `yaml`. |
 | `--apply` | bool | `false` | Apply the patch with `kubectl patch`. |
 | `--dry-run` | bool | `false` | With `--apply`, add `--dry-run=server`. Nothing is written. |
