@@ -39,5 +39,8 @@ jobs:
       - name: Vet package
         run: go vet ./...
 
+      - name: Check formatting
+        run: test -z "$(gofmt -l .)"
+
       - name: Run tests
         run: go test ./...
