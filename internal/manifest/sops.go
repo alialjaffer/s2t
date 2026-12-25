@@ -39,7 +39,7 @@ func sopsDecrypt(raw []byte) ([]byte, error) {
 		inputType = "json"
 	}
 
-	cmd := exec.Command(sopsBinary, "decrypt", "--input-type", inputType, "--output-type", "json", "/dev/stdin")
+	cmd := exec.Command(sopsBinary, "decrypt", "--input-type", inputType, "--output-type", "json")
 	cmd.Stdin = bytes.NewReader(raw)
 
 	var stderr bytes.Buffer

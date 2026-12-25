@@ -105,7 +105,7 @@ func TestSopsParser(t *testing.T) {
 				t.Fatalf("Parse() error = %v", err)
 			}
 
-			wantArgs := "decrypt\n--input-type\n" + tt.wantInputType + "\n--output-type\njson\n/dev/stdin\n"
+			wantArgs := "decrypt\n--input-type\n" + tt.wantInputType + "\n--output-type\njson\n"
 			if got := readFileOrFail(t, argsFile); got != wantArgs {
 				t.Errorf("sops args = %q, want %q", got, wantArgs)
 			}
