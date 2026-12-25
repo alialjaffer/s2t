@@ -30,7 +30,6 @@ EDITOR=/tmp/ed.sh s2t edit <name> -n <ns> <<< y
 ```
 
 Rules:
-- Use `-o yaml` or `-o json` for multi-line values. `env` refuses newlines.
-- ConfigMap: `-k configmap` or `cm/<name>`.
+- A bare name means a Secret. For a ConfigMap, use `cm/<name>`.
 - Never print the edited file or the patch values to the user.
 - For adding or changing keys only, use `s2t-set`. It supports `--dry-run`.
