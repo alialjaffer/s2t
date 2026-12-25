@@ -136,15 +136,26 @@ func DownloadAndReplace(tag, exe string) error {
 	if err := os.Chmod(tmp.Name(), 0o755); err != nil {
 		return err
 	}
-	if runtime.GOOS == "windows" {
-		// A running .exe can be renamed but not overwritten.
-		old := exe + ".old"
-		os.Remove(old)
-		if err := os.Rename(exe, old); err != nil {
-			return err
-		}
+	return replaceBinary(tmp.Name(), exe, runtime.GOOS == "windows")
+}
+
+// replaceBinary swaps tmp in for exe. With moveAside set (Windows), a running
+// .exe can be renamed but not overwritten, so exe is moved to exe.old first
+// and must be moved back if the second rename fails.
+func replaceBinary(tmp, exe string, moveAside bool) error {
+	if !moveAside {
+		return os.Rename(tmp, exe)
 	}
-	return os.Rename(tmp.Name(), exe)
+	old := exe + ".old"
+	os.Remove(old)
+	if err := os.Rename(exe, old); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, exe); err != nil {
+		os.Rename(old, exe)
+		return err
+	}
+	return nil
 }
 
 func httpGet(url string) ([]byte, error) {
