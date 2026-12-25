@@ -5,11 +5,8 @@ description: Compare two secrets or configmaps key by key with s2t diff, for fil
 
 # s2t diff
 
-Run `s2t diff <A> <B>`. Each side is a file or a live name.
+Run `s2t diff <A> <B>`. Each side is a file or a live name. Run `s2t diff --help` for flags.
 
-- Same resource across namespaces: `s2t diff db-creds db-creds -n staging -B prod`
-- Per-side namespace: `-A` and `-B`.
-- ConfigMap: `-k configmap` or `cm/<name>`.
-- Output: `+` added, `-` removed, `~` changed. Values are hidden.
+A bare name means a Secret. For a ConfigMap, use `cm/<name>`.
 
 Add `--show-values` only if the user asks for values. Then do not paste them into commits, tickets, or chat.
