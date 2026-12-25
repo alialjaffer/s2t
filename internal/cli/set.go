@@ -277,8 +277,8 @@ func parseEnvFile(raw []byte) (manifest.DecodedData, error) {
 func parseEnvPairs(raw []byte, splitCommas bool) (manifest.DecodedData, error) {
 	out := manifest.DecodedData{}
 	for _, line := range strings.Split(string(raw), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") {
+		line = strings.TrimSuffix(line, "\r")
+		if trimmed := strings.TrimSpace(line); trimmed == "" || strings.HasPrefix(trimmed, "#") {
 			continue
 		}
 
@@ -288,17 +288,16 @@ func parseEnvPairs(raw []byte, splitCommas bool) (manifest.DecodedData, error) {
 		}
 
 		for _, pair := range pairs {
-			pair = strings.TrimSpace(pair)
-			if pair == "" {
+			if strings.TrimSpace(pair) == "" {
 				continue
 			}
 			key, value, ok := strings.Cut(pair, "=")
 			if !ok {
-				return nil, fmt.Errorf("malformed pair %q (want key=value)", pair)
+				return nil, fmt.Errorf("malformed pair %q (want key=value)", strings.TrimSpace(pair))
 			}
 			key = strings.TrimSpace(key)
 			if key == "" {
-				return nil, fmt.Errorf("empty key in %q", pair)
+				return nil, fmt.Errorf("empty key in %q", strings.TrimSpace(pair))
 			}
 			if _, dup := out[key]; dup {
 				return nil, fmt.Errorf("duplicate key %q", key)

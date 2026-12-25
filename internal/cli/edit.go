@@ -246,10 +246,10 @@ func confirmApply() bool {
 // may carry arguments (e.g. "code --wait"), so it's split on whitespace.
 func openEditor(path string) error {
 	editor := os.Getenv("EDITOR")
-	if editor == "" {
+	if strings.TrimSpace(editor) == "" {
 		editor = os.Getenv("VISUAL")
 	}
-	if editor == "" {
+	if strings.TrimSpace(editor) == "" {
 		editor = "vi"
 	}
 

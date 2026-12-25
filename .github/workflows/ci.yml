@@ -26,7 +26,7 @@ jobs:
 
       - name: Verify dependencies (go mod tidy)
         run: |
-          go mod tidy && echo "Go is tidy"
+          go mod tidy && git diff --exit-code go.mod go.sum && echo "Go is tidy"
 
       - name: Build package
         run: go build ./...
@@ -38,6 +38,9 @@ jobs:
 
       - name: Vet package
         run: go vet ./...
+
+      - name: Check formatting
+        run: test -z "$(gofmt -l .)"
 
       - name: Run tests
         run: go test ./...
