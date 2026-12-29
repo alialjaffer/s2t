@@ -1,9 +1,9 @@
-# s2t - secret2text
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/s2t-logo-transparent-dark.svg">
-  <img src="images/s2t-logo-transparent-light.svg" alt="s2t — secret to text">
-</picture>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo/dark.png">
+    <img src="docs/logo/light.png" alt="s2t" width="660">
+  </picture>
+</h1>
 
 [![CI](https://github.com/aliAljaffer/s2t/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/aliAljaffer/s2t/actions/workflows/ci.yml)
 
@@ -20,6 +20,11 @@ file (`-f`) or piped stdin doesn't need it installed at all. `sops` is only
 required for `--format sops`.
 
 **Documentation:** [docs.alialjaffer.com/projects/s2t](https://docs.alialjaffer.com/projects/s2t/), including the full [command reference](https://docs.alialjaffer.com/projects/s2t/reference/).
+
+
+![Read Kubernetes secrets in plain text](docs/screenshots/overview.webp)
+
+*The picture uses made-up data.*
 
 ## Install
 
